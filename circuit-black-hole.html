@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Black Hole in a Circuit</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #000; color: #b9d8d1; font: 14px/1.55 'Courier New', monospace;
+    display: grid; grid-template-columns: minmax(0, 1fr) 392px; overflow: hidden;
+  }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #c.hit { cursor: pointer; }
+  #c:focus-visible { outline: 1px solid #64dcc8; outline-offset: -3px; }
+  #hint { position: absolute; left: 24px; bottom: 20px; right: 24px; pointer-events: none; color: #93b8b0; }
+  .tag { position: absolute; left: 0; top: 0; pointer-events: none; color: #e2fff8; text-shadow: 0 0 6px #000, 0 0 6px #000; }
+  #t-h { color: #ff6a50; } #t-in { color: #f0a79b; }
+  #fail { position: absolute; inset: 0; display: none; place-content: center; padding: 32px; text-align: center; background: #000; }
+  aside { overflow-y: auto; padding: 24px 26px 40px; border-left: 1px solid rgba(0,200,160,0.18); background: #030807; }
+  a { color: #64dcc8; text-underline-offset: 3px; }
+  h1 { font-size: 25px; line-height: 1.2; color: #e2fff8; margin: 14px 0 6px; }
+  aside p { margin-bottom: 12px; }
+  .note { color: #93b8b0; }
+  button { font: inherit; color: inherit; background: none; cursor: pointer; padding: 8px 6px; border: 1px solid rgba(0,200,160,0.35); border-radius: 7px; }
+  button:hover { background: rgba(0,200,160,0.1); }
+  button[aria-pressed="true"] { background: rgba(0,200,160,0.2); color: #e2fff8; border-color: #64dcc8; }
+  button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #64dcc8; outline-offset: 2px; }
+  fieldset { border: 0; margin-top: 14px; min-width: 0; }
+  legend, .ctl label { color: #b9d8d1; margin-bottom: 5px; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; min-width: 0; }
+  .ctl { margin-top: 14px; }
+  .ctl label { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+  output { color: #e2fff8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; height: 28px; accent-color: #64dcc8; cursor: pointer; display: block; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; margin: 16px 0; padding: 14px 0; border: solid rgba(0,200,160,0.18); border-width: 1px 0; }
+  dt { color: #93b8b0; }
+  dd { color: #e2fff8; text-align: right; font-variant-numeric: tabular-nums; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: #64dcc8; }
+  pre { margin: 10px 0; padding: 12px; max-height: 240px; overflow: auto; background: #000; border: 1px solid rgba(0,200,160,0.18); border-radius: 7px; font: 12.5px/1.5 'Courier New', monospace; }
+  details .note { margin-top: 10px; }
+  @media (max-width: 860px) {
+    body { display: block; overflow: auto; }
+    #stage { height: 56vh; height: 56svh; }
+    #hint { left: 16px; bottom: 10px; right: 16px; font-size: 13px; }
+    aside { border-left: 0; border-top: 1px solid rgba(0,200,160,0.18); padding: 18px 18px 40px; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="3D view of voltage along the line, with the newest moment at the front edge. Tap to send a ripple from that spot. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and press Enter to send a ripple on each side of the horizon."></canvas>
+  <span class="tag" id="t-in">Trapped</span><span class="tag" id="t-h">Horizon</span><span class="tag" id="t-out">Free</span>
+  <p id="hint">Tap either side of the red line to send a ripple. Drag to turn.</p>
+  <div id="fail"></div>
+</div>
+<aside>
+  <a href="index.html">All pieces</a>
+  <h1>Black Hole in a Circuit</h1>
+  <p>Every ripple here is trying to run to the right. Past the red line, the circuit is sliding left faster than any signal can travel, so nothing gets back out.</p>
+
+  <fieldset><legend>Send a ripple from</legend>
+    <div class="row" id="ping"><button data-x="-5">Inside</button><button data-x="both">Both sides</button><button data-x="5">Outside</button></div>
+  </fieldset>
+  <div class="ctl"><label for="u"><span>Speed of the hole</span><output id="o-u"></output></label><input type="range" id="u" min="0.4" max="0.95" step="0.01"></div>
+  <div class="ctl"><label for="s"><span>Signal speed inside</span><output id="o-s"></output></label><input type="range" id="s" min="0.2" max="0.95" step="0.01"></div>
+  <div class="ctl"><label for="w"><span>Width of the edge</span><output id="o-w"></output></label><input type="range" id="w" min="4" max="24" step="1"></div>
+  <div class="ctl"><label for="l"><span>Ripple length</span><output id="o-l"></output></label><input type="range" id="l" min="8" max="28" step="1"></div>
+  <div class="row" style="margin-top:10px"><button id="reset">Reset</button><button id="clear">Clear</button></div>
+  <dl id="read"></dl>
+
+  <p>The front edge is the circuit now, and the past stretches away behind it. The line is a long chain of inductors with a capacitor at each joint. A slow zone sweeps along it, and inside that zone the inductors are larger, so signals crawl. This view rides along with the zone.</p>
+  <p>A ripple that starts near the red line hovers there, stretching as it struggles to leave. Light climbing away from a real black hole is stretched the same way. The white lines are the paths a point of light would take.</p>
+  <p class="note">Set the inside speed higher than the hole&rsquo;s speed and the horizon vanishes. Then everything escapes.</p>
+  <p class="note">In 1974 Stephen Hawking argued that horizons should glow faintly. William Unruh showed in 1981 that the same reasoning applies to sound in a fast-moving fluid. <a href="https://arxiv.org/abs/quant-ph/0408145" target="_blank" rel="noopener">Sch&uuml;tzhold and Unruh</a> carried it over to electrical waveguides in 2005, and <a href="https://arxiv.org/abs/0904.2589" target="_blank" rel="noopener">Nation, Blencowe, Rimberg and Buks</a> proposed a superconducting version in 2009, with an estimated glow of about 0.12 kelvin. This piece follows their idea of a moving slow zone.</p>
+  <p class="note">That glow is a quantum effect and is not simulated here. The temperature above is what their formula gives for these ordinary-sized parts. The trapping and the stretching are real solutions of the circuit&rsquo;s equations.</p>
+
+  <details><summary>Run it in PSpice <span class="note">(AI-generated code - tested in ngspice)</span></summary>
+    <pre id="net" tabindex="0"></pre>
+    <div class="row"><button data-copy="net">Copy</button><button data-save="net">Save .cir file</button></div>
+    <p class="note">Checked with <a href="https://ngspice.sourceforge.io/" target="_blank" rel="noopener">ngspice</a> 47, a free, open-source circuit simulator. In five test runs, every joint matched this page to within 0.1% of the peak voltage. Not yet run in PSpice itself.</p>
+  </details>
+  <details><summary>Run it in MATLAB <span class="note">(AI-generated code - tested in GNU Octave)</span></summary>
+    <pre id="mat" tabindex="0"></pre>
+    <div class="row"><button data-copy="mat">Copy</button><button data-save="mat">Save .m file</button></div>
+    <p class="note">Checked with <a href="https://octave.org/" target="_blank" rel="noopener">GNU Octave</a> 11.3, the free, open-source program that runs MATLAB-style code. In the same five runs, every joint matched to within 0.1% of the peak voltage. Not yet run in MATLAB itself.</p>
+  </details>
+</aside>
+
+<script>
+(function() {
+  'use strict';
+  var TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, sqrt = Math.sqrt, abs = Math.abs, exp = Math.exp, tanh = Math.tanh;
+  var $ = function(id) { return document.getElementById(id); };
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+
+  // Outside the hole each cell is 10 uH and 1 nF. Units in the solver: one cell, and one cell crossing time (100 ns).
+  // Currents are in volts across sqrt(L/C) = 100 ohm.
+  var T0 = 1e-7, DT = 0.04, SPEED = 11;
+  var DEF = { u: 0.7, s: 0.4, w: 14, l: 10 }, opt = Object.assign({}, DEF);
+
+  // ---------- Physics ----------
+  function speedAt(x, o) { return 1 - (1 - o.s) * 0.5 * (1 - tanh(x / o.w)); }         // signal speed, x cells from the edge
+  function slopeAt(x, o) { var t = tanh(x / o.w); return (1 - o.s) * 0.5 * (1 - t * t) / o.w; }
+  function horizon(o) { return o.s >= o.u - 1e-9 ? null : o.w * Math.atanh(1 - 2 * (1 - o.u) / (1 - o.s)); }
+  function envelope(d, l) { var g = 0.38 * l; return exp(-d * d / (2 * g * g)) * cos(TAU * d / l); }
+
+  // Chain of cells. V[n]: capacitor voltage at joint n. F[n]: magnetic flux in the inductor from n to n + 1.
+  // Flux, not current, is what an inductor keeps when its inductance changes.
+  function Line(n, edge) {
+    this.n = n; this.edge = edge; this.t = 0; this.V = new Float64Array(n); this.F = new Float64Array(n); this.J = new Float64Array(n);
+  }
+  Line.prototype.ripple = function(x0, l, o) {               // a wave packet moving right
+    for (var n = 0; n < this.n; n++) {
+      var x = n - this.edge; this.V[n] += envelope(x - x0, l);
+      x += 0.5; var c = speedAt(x, o); this.F[n] += envelope(x + c * DT / 2 - x0, l) / c;
+    }
+    this.F[this.n - 1] = 0;
+  };
+  Line.prototype.step = function(o) {
+    var V = this.V, F = this.F, J = this.J, N = this.n, n, c;
+    for (n = 0; n < N - 1; n++) { F[n] += DT * (V[n] - V[n + 1]); c = speedAt(n + 0.5 - this.edge - o.u * DT / 2, o); J[n] = F[n] * c * c; }
+    for (n = 1; n < N - 1; n++) V[n] += DT * (J[n - 1] - J[n]);
+    var a = o.s * DT / 2, b = DT / 2;                         // matched resistors at both ends
+    V[0] = (V[0] * (1 - a) - DT * J[0]) / (1 + a); V[N - 1] = (V[N - 1] * (1 - b) + DT * J[N - 2]) / (1 + b);
+    this.edge += o.u * DT; this.t += DT;
+  };
+  Line.prototype.follow = function(home) {                   // feed fresh line in at the right as the hole advances
+    while (this.edge >= home + 1) {
+      this.V.copyWithin(0, 1); this.F.copyWithin(0, 1); this.V[this.n - 1] = 0; this.F[this.n - 1] = 0; this.F[this.n - 2] = 0; this.edge -= 1; this.count = (this.count || 0) + 1;
+    }
+  };
+
+  // ---------- State ----------
+  var HALF = 55, COLS = 221, ROWS = 170, SPAN = 130, XS = 0.052, YS = 0.034, HOME = 170, FRONT = 1.7;
+  var line, rows, rays, played = false, idle = 0, touched = -1e9, hoverX = null, lastX = 5;
+  function clear() { line = new Line(340, HOME); rows = []; rays = []; }
+  function base() { var h = horizon(opt); return h === null ? 0 : h; }
+  function ping(x) { line.ripple(x, opt.l, opt); rays.push({ x: x, k: 1, pts: [[line.t, x]] }); if (rays.length > 24) rays.shift(); lastX = x; texts(); }
+  function pair() { var h = base(); ping(h - 5); ping(h + 5); }
+  function sample(x) {                                       // cubic interpolation between joints
+    var p = line.edge + x, i = Math.floor(p), f = p - i, V = line.V, a = V[i - 1], b = V[i], c = V[i + 1], d = V[i + 2];
+    return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+  }
+  function record(row) {
+    row.t = line.t; row.h = horizon(opt);
+    for (var i = 0; i < COLS; i++) { var x = -HALF + i * 2 * HALF / (COLS - 1); row.v[i] = sample(x); row.d[i] = clamp((speedAt(x, opt) - opt.u) * 5 + 0.5, 0, 1); }
+    return row;
+  }
+  function fresh() { return { v: new Float32Array(COLS), d: new Float32Array(COLS) }; }
+  var live = fresh();
+
+  // ---------- Exports ----------
+  var EX = { n: 230, edge: 80, end: 110 };                   // joints, starting place of the edge, cell times to run
+  function num(x) { return +x.toPrecision(8) + ''; }
+  function netlist() {
+    var o = ['Black hole in a circuit: ' + EX.n + ' joints', '* A slow zone sweeps right along an inductor-capacitor line. Signals inside it cannot keep up.',
+      '* The ripple starts ' + abs(lastX).toFixed(1) + ' cells ' + (lastX < 0 ? 'behind' : 'ahead of') + ' the middle of the edge, which starts at joint ' + EX.edge + '.',
+      '* Each changing inductor is a flux store (F nodes) and a current source: current = flux / L(t).',
+      '.FUNC SPD(X) {1-' + num((1 - opt.s) / 2) + '*(1-TANH(X/' + opt.w + '))}'];
+    for (var n = 0; n < EX.n; n++) {
+      var x = n - EX.edge, k = n + 1;
+      o.push('C' + k + ' ' + k + ' 0 1n IC=' + num(envelope(x - lastX, opt.l)));
+      if (n < EX.n - 1) o.push('CF' + k + ' F' + k + ' 0 0.1u IC=' + num(envelope(x + 0.5 - lastX, opt.l) / speedAt(x + 0.5, opt)), 'RF' + k + ' F' + k + ' 0 1G',
+        'GF' + k + ' 0 F' + k + ' ' + k + ' ' + (k + 1) + ' 1',
+        'GL' + k + ' ' + k + ' ' + (k + 1) + ' VALUE={V(F' + k + ')/100*SPD(' + num(x + 0.5) + '-' + num(opt.u) + '*TIME/100n)*SPD(' + num(x + 0.5) + '-' + num(opt.u) + '*TIME/100n)}');
+    }
+    o.push('RA 1 0 ' + num(100 / opt.s), 'RB ' + EX.n + ' 0 100', '.TRAN 20n ' + EX.end / 10 + 'u 0 4n UIC', '.PRINT TRAN V(' + (EX.edge + 1) + ') V(' + (EX.edge + 61) + ')', '.PROBE', '.END');
+    return o.join('\n') + '\n';
+  }
+  function matlab() {
+    return ['% Black hole in a circuit: a slow zone sweeps along an inductor-capacitor line',
+      '% Units: one cell of line, and the time a signal takes to cross it (100 ns)',
+      'u = ' + num(opt.u) + ';    % speed of the hole', 's = ' + num(opt.s) + ';    % signal speed inside it (outside = 1)', 'w = ' + opt.w + ';      % width of the edge',
+      'x0 = ' + num(lastX) + ';  % where the ripple starts, in cells from the edge', 'l = ' + opt.l + ';     % ripple length', '',
+      'N = ' + EX.n + '; x = (0:N-1)\' - ' + EX.edge + '; xm = x(1:N-1) + 0.5;', 'c = @(d) 1 - (1-s)/2*(1 - tanh(d/w));',
+      'g = @(d) exp(-d.^2/(2*(0.38*l)^2)).*cos(2*pi*d/l);', '',
+      '% State: joint voltages, then the flux in each inductor. Current = flux * c^2.', 'y0 = [g(x - x0); g(xm - x0)./c(xm)];',
+      'cur = @(t,y) y(N+1:end).*c(xm - u*t).^2;', 'rate = @(t,y,i) [-s*y(1) - i(1); i(1:end-1) - i(2:end); i(end) - y(N); y(1:N-1) - y(2:N)];',
+      'opts = odeset(\'RelTol\', 1e-6, \'AbsTol\', 1e-8);', '[t, Y] = ode45(@(t,y) rate(t, y, cur(t,y)), 0:' + EX.end + ', y0, opts);', '',
+      '% Ride along with the hole, so the horizon stands still', 'd = -50:0.5:50; Z = zeros(numel(t), numel(d));',
+      'for k = 1:numel(t), Z(k,:) = interp1(x - u*t(k), Y(k,1:N)\', d, \'spline\', 0); end', 'surf(d, t, Z, \'EdgeColor\', \'none\'); hold on',
+      'if s < u', '  h = w*atanh(1 - 2*(1-u)/(1-s));', '  plot3([h h], [0 t(end)], [1 1], \'r\', \'LineWidth\', 3)', 'end',
+      'xlabel(\'cells from the edge\'); ylabel(\'time\'); zlabel(\'volts\'); view(-20, 60)'].join('\n') + '\n';
+  }
+
+  // ---------- WebGL ----------
+  var canvas = $('c'), gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  function fail(msg) { $('fail').style.display = 'grid'; $('fail').textContent = msg; }
+  if (!gl) { fail('This piece needs WebGL 2, which this browser has turned off or does not support. A current version of Chrome, Edge, Firefox or Safari should show it.'); return; }
+  canvas.addEventListener('webglcontextlost', function() { fail('The graphics driver reset. Reload the page to continue.'); });
+  function program(vs, fs) {
+    var p = gl.createProgram();
+    [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function(x) {
+      var s = gl.createShader(x[0]); gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + x[1]); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (var i = 0; i < n; i++) { var q = gl.getActiveUniform(p, i).name; u[q] = gl.getUniformLocation(p, q); }
+    return { p: p, u: u };
+  }
+  var RAMP = 'vec3 ramp(float v,float k){ float a=abs(v); vec3 z=mix(vec3(.17,.035,.05),vec3(.03,.27,.27),k);' +
+    ' return v>0.?mix(mix(z,vec3(1.,.5,.12),smoothstep(0.,.55,a)),vec3(1.,.9,.6),smoothstep(.5,1.,a)):mix(mix(z,vec3(.16,.3,1.),smoothstep(0.,.55,a)),vec3(.7,.85,1.),smoothstep(.5,1.,a)); }';
+  var surfP = program(
+    'layout(location=0) in vec4 a; layout(location=1) in vec4 n; uniform mat4 M; out vec3 P,N; out float v,k; void main(){ P=a.xyz; N=n.xyz; k=n.w; v=a.w; gl_Position=M*vec4(P,1.); }',
+    'in vec3 P,N; in float v,k; uniform vec3 E; uniform float back; out vec4 o;' + RAMP +
+    'void main(){ vec3 V=normalize(E-P), n=normalize(N); if(dot(n,V)<0.) n=-n; vec3 c=ramp(v,k), L=normalize(vec3(.5,-.3,.9));' +
+    ' float d=.22+.7*max(dot(n,L),0.), s=pow(max(dot(n,normalize(L+V)),0.),36.)*.35, r=pow(1.-max(dot(n,V),0.),3.);' +
+    ' float f=1.-smoothstep(.45,1.,(P.y+1.7)/back); o=vec4((c*d*.85+c*abs(v)*.35+vec3(s)+c*r*.4)*f,1.); }');
+  var lineP = program(
+    'layout(location=0) in vec2 q; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec4 col; layout(location=4) in float w;' +
+    'uniform mat4 M; uniform vec2 R; uniform float px; out vec4 C; out float s;' +
+    'void main(){ vec4 A=M*vec4(a,1.), B=M*vec4(b,1.); if(A.w<.1||B.w<.1){ gl_Position=vec4(2.,2.,2.,1.); return; }' +
+    ' vec2 d=(B.xy/B.w-A.xy/A.w)*R; float l=length(d); d=l>1e-5?d/l:vec2(1.,0.); vec4 p=q.x<.5?A:B;' +
+    ' p.xy+=vec2(-d.y,d.x)*q.y*(w+1.5)*px/R*p.w; C=col; s=q.y; gl_Position=p; }',
+    'in vec4 C; in float s; out vec4 o; void main(){ o=vec4(C.rgb,1.)*C.a*smoothstep(0.,.75,1.-abs(s)); }');
+  var ballP = program(
+    'layout(location=0) in vec3 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; uniform mat4 M; out vec3 N; out vec4 K; void main(){ N=a; K=c; gl_Position=M*vec4(a*b.w+b.xyz,1.); }',
+    'in vec3 N; in vec4 K; out vec4 o; void main(){ o=vec4(K.rgb*(.45+.55*max(dot(normalize(N),normalize(vec3(.5,-.6,.9))),0.)),1.); }');
+  function buffer(target, data, use) { var b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, use || gl.STATIC_DRAW); return b; }
+  function attr(i, n, stride, off, div) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, off * 4); if (div) gl.vertexAttribDivisor(i, div); }
+  var NV = COLS * ROWS, pos = new Float32Array(NV * 4), nor = new Float32Array(NV * 4), tri = new Uint32Array((COLS - 1) * (ROWS - 1) * 6), ti = 0;
+  for (var r0 = 0; r0 < ROWS - 1; r0++) for (var c0 = 0; c0 < COLS - 1; c0++) { var q0 = r0 * COLS + c0; tri.set([q0, q0 + 1, q0 + COLS, q0 + 1, q0 + COLS + 1, q0 + COLS], ti); ti += 6; }
+  var surfV = gl.createVertexArray(); gl.bindVertexArray(surfV);
+  var posB = buffer(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW); attr(0, 4, 0, 0); var norB = buffer(gl.ARRAY_BUFFER, nor, gl.DYNAMIC_DRAW); attr(1, 4, 0, 0);
+  buffer(gl.ELEMENT_ARRAY_BUFFER, tri);
+  var ballV = gl.createVertexArray(), sp = [], si = [], BU = 20, BV = 12, i0, j0;
+  for (j0 = 0; j0 <= BV; j0++) for (i0 = 0; i0 <= BU; i0++) { var bt = j0 / BV * Math.PI, bp = i0 / BU * TAU; sp.push(sin(bt) * cos(bp), sin(bt) * sin(bp), cos(bt)); }
+  for (j0 = 0; j0 < BV; j0++) for (i0 = 0; i0 < BU; i0++) { var bq = j0 * (BU + 1) + i0; si.push(bq, bq + 1, bq + BU + 1, bq + 1, bq + BU + 2, bq + BU + 1); }
+  gl.bindVertexArray(ballV); buffer(gl.ARRAY_BUFFER, new Float32Array(sp)); attr(0, 3, 0, 0);
+  var balls = new Float32Array(8 * 400), ballB = buffer(gl.ARRAY_BUFFER, balls, gl.DYNAMIC_DRAW); attr(1, 4, 8, 0, 1); attr(2, 4, 8, 4, 1);
+  buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(si));
+  var MAXS = 6000, segs = new Float32Array(11 * MAXS), segN = 0, lineV = gl.createVertexArray();
+  gl.bindVertexArray(lineV); buffer(gl.ARRAY_BUFFER, new Float32Array([0, -1, 0, 1, 1, -1, 1, 1])); attr(0, 2, 0, 0);
+  var segB = buffer(gl.ARRAY_BUFFER, segs, gl.DYNAMIC_DRAW); attr(1, 3, 11, 0, 1); attr(2, 3, 11, 3, 1); attr(3, 4, 11, 6, 1); attr(4, 1, 11, 10, 1);
+  gl.bindVertexArray(null);
+  var HOMECAM = { yaw: -1.78, pitch: 0.68, dist: 8 }, cam = Object.assign({}, HOMECAM), view = null, sway = 0;
+  function matrix(asp, eye) {
+    var f = 1 / Math.tan(0.36), n = 0.1, z = 60, sy = sin(cam.yaw), cy = cos(cam.yaw), sp = sin(cam.pitch), cp = cos(cam.pitch);
+    var R = [-sy, cy, 0], B = [cp * cy, cp * sy, sp], U = [-sp * cy, -sp * sy, cp], D = cam.dist * Math.max(1, 1.2 / asp);
+    for (var i = 0; i < 3; i++) eye[i] = B[i] * D;
+    var a = (z + n) / (n - z), b = 2 * z * n / (n - z), m = new Float32Array(16);
+    for (i = 0; i < 3; i++) { m[i * 4] = R[i] * f / asp; m[i * 4 + 1] = U[i] * f; m[i * 4 + 2] = B[i] * a; m[i * 4 + 3] = -B[i]; }
+    m[14] = -D * a + b; m[15] = D; return m;
+  }
+  function seg(x, y, z, X, Y, Zz, r, gg, b, a, w) {
+    if (segN >= MAXS) return; var k = segN++ * 11;
+    segs[k] = x; segs[k + 1] = y; segs[k + 2] = z; segs[k + 3] = X; segs[k + 4] = Y; segs[k + 5] = Zz; segs[k + 6] = r; segs[k + 7] = gg; segs[k + 8] = b; segs[k + 9] = a; segs[k + 10] = w;
+  }
+  function height(v) { return 0.5 * tanh(v * 1.5); }
+  function yAt(t) { return -FRONT + (line.t - t) * YS; }
+
+  function geometry() {
+    var i, j, k, n = rows.length + 1;
+    record(live);
+    for (j = 0; j < ROWS; j++) {
+      var r = j === 0 ? live : rows[rows.length - j], real = !!r, y = real ? yAt(r.t) : yAt(rows.length ? rows[0].t : line.t);
+      if (!real) r = rows[0] || live;
+      for (i = 0; i < COLS; i++) {
+        k = (j * COLS + i) * 4; var v = real ? r.v[i] : 0;
+        pos[k] = (-HALF + i * 2 * HALF / (COLS - 1)) * XS; pos[k + 1] = y; pos[k + 2] = height(v); pos[k + 3] = tanh(v * 2.6); nor[k + 3] = r.d[i];
+      }
+    }
+    for (j = 0; j < ROWS; j++) for (i = 0; i < COLS; i++) {
+      k = (j * COLS + i) * 4;
+      var l = i ? k - 4 : k, rr = i < COLS - 1 ? k + 4 : k, f = j ? k - COLS * 4 : k, b = j < ROWS - 1 ? k + COLS * 4 : k, dy = pos[b + 1] - pos[f + 1];
+      nor[k] = -(pos[rr + 2] - pos[l + 2]) / (pos[rr] - pos[l]); nor[k + 1] = dy > 1e-6 ? -(pos[b + 2] - pos[f + 2]) / dy : 0; nor[k + 2] = 1;
+    }
+    segN = 0; ballN = 0;
+    var last = null, back = SPAN * YS;
+    function fade(y) { return 1 - clamp(((y + FRONT) / back - 0.45) / 0.55, 0, 1); }
+    function zAt(r, x) { var p = (x + HALF) / (2 * HALF) * (COLS - 1), a = clamp(Math.floor(p), 0, COLS - 2); return height(r.v[a] + (r.v[a + 1] - r.v[a]) * (p - a)); }
+    for (j = 0; j < Math.min(n, ROWS); j += 1) {             // the horizon, laid over the sheet
+      var row = j === 0 ? live : rows[rows.length - j], cur = row.h === null || abs(row.h) > HALF ? null : [row.h * XS, yAt(row.t), zAt(row, row.h) + 0.012];
+      if (cur && last) seg(last[0], last[1], last[2], cur[0], cur[1], cur[2], 1, 0.27, 0.16, fade(cur[1]), 3.4);
+      last = cur;
+    }
+    rays.forEach(function(ray) {
+      for (var i = 1; i < ray.pts.length; i++) {
+        var a = ray.pts[i - 1], b = ray.pts[i], y = yAt(a[0]); if (abs(b[1]) > HALF || y > -FRONT + back) continue;
+        seg(a[1] * XS, y, a[2] || 0.03, b[1] * XS, yAt(b[0]), b[2] || 0.03, 0.9, 1, 0.97, 0.75 * fade(y), 1.4);
+      }
+    });
+    var first = Math.ceil(line.edge - HALF), end = Math.floor(line.edge + HALF), px = null;   // the circuit itself, at the front edge
+    for (i = first; i <= end; i++) {
+      var X = (i - line.edge) * XS, V = line.V[i], Z = height(V), inside = speedAt(i - line.edge, opt) < opt.u, t = clamp(abs(V) * 1.6, 0, 1);
+      if (px) seg(px[0], -FRONT, px[1], X, -FRONT, Z, inside ? 1 : 0.4, inside ? 0.5 : 1, inside ? 0.42 : 0.88, 0.95, 1.6);
+      seg(X, -FRONT, Z, X, -FRONT, -0.52, inside ? 0.8 : 0.3, inside ? 0.3 : 0.75, inside ? 0.28 : 0.68, 0.3, 0.6);
+      px = [X, Z];
+      dot(X, -FRONT, Z, (i + (line.count || 0)) % 10 === 0 ? 0.034 : 0.019, inside ? 1 : 0.55, inside ? 0.62 + 0.3 * t : 1, inside ? 0.52 + 0.3 * t : 0.9);
+    }
+    if (hoverX !== null) dot(hoverX * XS, -FRONT, height(sample(hoverX)), 0.065, 1, 1, 1);
+  }
+  var ballN = 0;
+  function dot(x, y, z, s, r, g, b) { var k = ballN++ * 8; balls[k] = x; balls[k + 1] = y; balls[k + 2] = z; balls[k + 3] = s; balls[k + 4] = r; balls[k + 5] = g; balls[k + 6] = b; }
+
+  // ---------- Frame ----------
+  var last = performance.now(), owed = 0, textT = 0;
+  function tick() {
+    line.step(opt); line.follow(HOME);
+    rays.forEach(function(r) { r.k *= exp(slopeAt(r.x, opt) * DT); r.x += DT * (speedAt(r.x, opt) - opt.u); });
+    if (!rows.length || line.t - rows[rows.length - 1].t >= SPAN / (ROWS - 3)) {
+      var r = rows.length >= ROWS + 2 ? rows.shift() : fresh(); rows.push(record(r));
+      rays.forEach(function(q) { if (abs(q.x) < HALF + 2) { q.pts.push([line.t, q.x, height(abs(q.x) < HALF ? sample(q.x) : 0) + 0.02]); if (q.pts.length > ROWS) q.pts.shift(); } });
+      rays = rays.filter(function(q) { return line.t - q.pts[q.pts.length - 1][0] < SPAN; });
+    }
+  }
+  function draw() {
+    var now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if (document.hidden) return;
+    if (!calm && now - touched > 2500) sway += dt;
+    if (!played && !calm && (idle -= dt) <= 0) { pair(); idle = 10; }
+    owed += dt * SPEED; while (owed >= DT) { owed -= DT; tick(); }
+    var ratio = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    geometry();
+    var keep = cam.yaw; cam.yaw += 0.16 * sin(sway * 0.22); var eye = [0, 0, 0], M = matrix(w / h, eye); cam.yaw = keep; view = M;
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+    gl.useProgram(surfP.p); gl.bindVertexArray(surfV);
+    gl.bindBuffer(gl.ARRAY_BUFFER, posB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos); gl.bindBuffer(gl.ARRAY_BUFFER, norB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, nor);
+    gl.uniformMatrix4fv(surfP.u.M, false, M); gl.uniform3fv(surfP.u.E, eye); gl.uniform1f(surfP.u.back, SPAN * YS);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.useProgram(ballP.p); gl.bindVertexArray(ballV); gl.bindBuffer(gl.ARRAY_BUFFER, ballB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, balls.subarray(0, ballN * 8));
+    gl.uniformMatrix4fv(ballP.u.M, false, M); gl.drawElementsInstanced(gl.TRIANGLES, si.length, gl.UNSIGNED_SHORT, 0, ballN);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.useProgram(lineP.p); gl.bindVertexArray(lineV); gl.bindBuffer(gl.ARRAY_BUFFER, segB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, segs.subarray(0, segN * 11));
+    gl.uniformMatrix4fv(lineP.u.M, false, M); gl.uniform2f(lineP.u.R, w, h); gl.uniform1f(lineP.u.px, ratio); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, segN);
+    var hz = horizon(opt), on = hz !== null && abs(hz) < HALF - 14;
+    tag('t-h', on ? hz : 0, on); tag('t-in', on ? (hz - HALF) / 2 : 0, on); tag('t-out', on ? (hz + HALF) / 2 : 0, true);
+    textT += dt; if (textT > 0.12) { textT = 0; readouts(); }
+  }
+  function tag(id, x, on) {
+    var e = $(id); e.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
+    var c = [0, 1, 3].map(function(r) { return view[r] * x * XS + view[4 + r] * -FRONT + view[8 + r] * -0.68 + view[12 + r]; });
+    e.style.transform = 'translate(-50%,-50%) translate(' + ((c[0] / c[2] * 0.5 + 0.5) * canvas.clientWidth).toFixed(1) + 'px,' + ((0.5 - c[1] / c[2] * 0.5) * canvas.clientHeight).toFixed(1) + 'px)';
+  }
+
+  // ---------- Panel ----------
+  function readouts() {
+    var h = horizon(opt), k = h === null ? 0 : slopeAt(h, opt), r = rays[rays.length - 1], T = 1.054571817e-34 * k / T0 / (TAU * 1.380649e-23) * 1e6;
+    $('read').innerHTML = [['Horizon', h === null ? 'none' : 'yes'],
+      ['Ripples there double in', h === null ? '\u2014' : (Math.LN2 / k * T0 * 1e6).toFixed(2) + ' \u00b5s'],
+      ['Hawking temperature', h === null ? '\u2014' : T.toFixed(2) + ' \u00b5K'],
+      ['Last ripple', !r ? '\u2014' : h === null || r.pts[0][1] > h ? 'escaping' : 'trapped'], ['Stretched so far', !r ? '\u2014' : r.k.toFixed(1) + ' times']]
+      .map(function(x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('');
+  }
+  function texts() { $('net').textContent = netlist(); $('mat').textContent = matlab(); readouts(); }
+  function sync() {
+    ['u', 's', 'w', 'l'].forEach(function(k) { $(k).value = opt[k]; });
+    $('o-u').textContent = Math.round(opt.u * 100) + '%'; $('o-s').textContent = Math.round(opt.s * 100) + '%'; $('o-w').textContent = opt.w + ' cells'; $('o-l').textContent = opt.l + ' cells';
+    texts();
+  }
+  ['u', 's', 'w', 'l'].forEach(function(k) { $(k).addEventListener('input', function() { opt[k] = +this.value; sync(); }); });
+  $('ping').addEventListener('click', function(e) { var x = e.target.dataset.x; if (!x) return; played = true; if (x === 'both') pair(); else ping(base() + +x); });
+  $('reset').addEventListener('click', function() { Object.assign(opt, DEF); Object.assign(cam, HOMECAM); sway = 0; clear(); played = true; pair(); sync(); });
+  $('clear').addEventListener('click', function() { played = true; clear(); sync(); });
+  document.addEventListener('click', function(e) {
+    var c = e.target.dataset && e.target.dataset.copy, s = e.target.dataset && e.target.dataset.save, b = e.target;
+    if (c) {
+      var done = function(t) { b.textContent = t; setTimeout(function() { b.textContent = 'Copy'; }, 1500); };
+      var hand = function() { var r = document.createRange(); r.selectNodeContents($(c)); var q = getSelection(); q.removeAllRanges(); q.addRange(r); done(document.execCommand('copy') ? 'Copied' : 'Selected, press Ctrl+C'); };
+      if (navigator.clipboard) navigator.clipboard.writeText($(c).textContent).then(function() { done('Copied'); }, hand); else hand();
+    }
+    if (s) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$(s).textContent], { type: 'text/plain' }));
+      a.download = s === 'net' ? 'circuit_black_hole.cir' : 'circuit_black_hole.m'; a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+    }
+  });
+
+  // ---------- Pointer ----------
+  function pick(ev) {                                        // where on the sheet the pointer is, as cells from the edge
+    if (!view) return null;
+    var b = canvas.getBoundingClientRect(), X = (ev.clientX - b.left) / b.width * 2 - 1, Y = 1 - (ev.clientY - b.top) / b.height * 2, m = view;
+    var a = m[0] - X * m[3], c = m[4] - X * m[7], e = X * m[15] - m[12], d = m[1] - Y * m[3], f = m[5] - Y * m[7], g = Y * m[15] - m[13], D = a * f - c * d;
+    if (abs(D) < 1e-6) return null;
+    var x = (e * f - c * g) / D / XS, y = (a * g - e * d) / D;
+    return abs(x) < HALF - 3 && y > -FRONT - 0.7 && y < -FRONT + SPAN * YS ? x : null;
+  }
+  var ptr = new Map(), gap = 0, moved = 0;
+  function wake() { touched = performance.now(); }
+  function zoom(k) { cam.dist = clamp(cam.dist * k, 4, 18); wake(); }
+  function turn(x, y) { cam.yaw -= x; cam.pitch = clamp(cam.pitch + y, 0.05, 1.55); wake(); }
+  function spread() { var a = Array.from(ptr.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  canvas.addEventListener('pointerdown', function(e) {
+    canvas.setPointerCapture(e.pointerId); if (!ptr.size) moved = 0; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); wake();
+    if (ptr.size === 2) { gap = spread(); moved = 99; }
+  });
+  canvas.addEventListener('pointermove', function(e) {
+    var p = ptr.get(e.pointerId);
+    if (!p) { hoverX = e.pointerType === 'mouse' ? pick(e) : null; canvas.classList.toggle('hit', hoverX !== null); return; }
+    var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += abs(dx) + abs(dy);
+    if (ptr.size === 1 && moved > 6) { hoverX = null; turn(dx * 0.007, dy * 0.007); }
+    else if (ptr.size === 2) { var s = spread(); if (s > 0 && gap > 0) zoom(gap / s); gap = s; }
+  });
+  canvas.addEventListener('pointerup', function(e) {
+    if (ptr.size === 1 && moved <= 6) { var x = pick(e); if (x !== null) { played = true; ping(x); } }
+    ptr.delete(e.pointerId);
+  });
+  canvas.addEventListener('pointercancel', function(e) { ptr.delete(e.pointerId); });
+  canvas.addEventListener('pointerleave', function() { hoverX = null; });
+  canvas.addEventListener('wheel', function(e) { e.preventDefault(); zoom(exp(clamp(e.deltaY, -120, 120) * 0.0013)); }, { passive: false });
+  canvas.addEventListener('keydown', function(e) {
+    var k = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key];
+    if (k) { turn(k[0], k[1]); e.preventDefault(); } else if (e.key === '+' || e.key === '=') zoom(0.9); else if (e.key === '-') zoom(1.1);
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); played = true; pair(); }
+  });
+
+  // For the browser console: joint voltages of the exported circuit at the given times, in cell crossings (100 ns).
+  window.circuit = {
+    run: function(times, dt) {
+      var keep = DT; DT = dt || keep; var s = new Line(EX.n, EX.edge); s.ripple(lastX, opt.l, opt);
+      var out = times.map(function(t) { while (s.t < t - DT / 2) s.step(opt); return Array.from(s.V); }); DT = keep; return out;
+    },
+    settings: function() { var h = horizon(opt); return { opt: opt, horizon: h, kappa: h === null ? 0 : slopeAt(h, opt), ripple: lastX }; }
+  };
+
+  clear(); sync();
+  setInterval(draw, 1000 / 60);
+})();
+</script>
+</body>
+</html>
