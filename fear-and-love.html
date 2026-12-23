@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fear and Love</title>
+<meta name="description" content="One slider from fear to love, and an ice crystal that freezes whatever you feel into its shape.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Generative Art">
+<meta property="og:title" content="Fear and Love">
+<meta property="og:description" content="One slider from fear to love, and an ice crystal that freezes whatever you feel into its shape.">
+<meta property="og:url" content="https://madmartigan1.github.io/generative-art/fear-and-love.html">
+<meta property="og:image" content="https://madmartigan1.github.io/generative-art/previews/fear-and-love.jpg">
+<meta property="og:image:width" content="1000">
+<meta property="og:image:height" content="625">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #000; color: #b9d8d1; font: 14px/1.55 'Courier New', monospace;
+    display: grid; grid-template-columns: minmax(0, 1fr) 392px; overflow: hidden;
+  }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #c:focus-visible { outline: 1px solid #64dcc8; outline-offset: -3px; }
+  #hint { position: absolute; left: 24px; bottom: 20px; right: 24px; pointer-events: none; color: #93b8b0; }
+  #fail { position: absolute; inset: 0; display: none; place-content: center; padding: 32px; text-align: center; background: #000; }
+  aside { overflow-y: auto; padding: 24px 26px 40px; border-left: 1px solid rgba(0,200,160,0.18); background: #030807; }
+  a { color: #64dcc8; text-underline-offset: 3px; }
+  h1 { font-size: 25px; line-height: 1.2; color: #e2fff8; margin: 14px 0 6px; }
+  aside p { margin-bottom: 12px; }
+  .note { color: #93b8b0; }
+  button { font: inherit; color: inherit; background: none; cursor: pointer; padding: 8px 6px; border: 1px solid rgba(0,200,160,0.35); border-radius: 7px; }
+  button:hover { background: rgba(0,200,160,0.1); }
+  button[aria-pressed="true"] { background: rgba(0,200,160,0.2); color: #e2fff8; border-color: #64dcc8; }
+  button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #64dcc8; outline-offset: 2px; }
+  fieldset { border: 0; margin-top: 14px; min-width: 0; }
+  legend, .ctl label { color: #b9d8d1; margin-bottom: 5px; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; min-width: 0; }
+  .ctl { margin-top: 14px; }
+  .ctl label { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+  output { color: #e2fff8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; height: 28px; accent-color: #64dcc8; cursor: pointer; display: block; }
+  .wrap { flex-wrap: wrap; } .wrap button { flex: 1 1 42%; }
+  .main { background: #64dcc8; color: #00201b; border-color: #64dcc8; font-weight: 700; }
+  .main:hover { background: #8cebda; }
+  h2 { font-size: 19px; line-height: 1.3; color: #e2fff8; margin-bottom: 8px; } sub { font-size: 0.7em; line-height: 0; }
+  #read div { display: flex; justify-content: space-between; gap: 14px; } #read dt { color: #93b8b0; } #read dd { color: #e2fff8; text-align: right; }
+  #c { touch-action: none; }
+  .mood { margin: 18px 0; } .mood label { display: flex; justify-content: space-between; font-size: 19px; color: #e2fff8; } .mood label span:first-child { color: #ff8d80; } .mood label span:last-child { color: #ffd9a0; }
+  .mood input { accent-color: #ffc98a; height: 36px; } #say { min-height: 3.2em; margin-top: 4px; }
+  input[type=text] { width: 100%; margin-top: 6px; padding: 9px 11px; font: inherit; font-size: 16px; color: #e2fff8; background: #000; border: 1px solid rgba(0,200,160,0.35); border-radius: 7px; }
+  h2 { margin-top: 22px; } button:disabled { opacity: 0.6; cursor: default; } #read { margin-top: 14px; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: #64dcc8; }
+  pre { margin: 10px 0; padding: 12px; max-height: 240px; overflow: auto; background: #000; border: 1px solid rgba(0,200,160,0.18); border-radius: 7px; font: 12.5px/1.5 'Courier New', monospace; }
+  details .note { margin-top: 10px; }
+  @media (max-width: 860px) {
+    body { display: block; overflow: auto; }
+    #stage { height: 56vh; height: 56svh; }
+    #hint { left: 16px; bottom: 10px; right: 16px; font-size: 13px; }
+    aside { border-left: 0; border-top: 1px solid rgba(0,200,160,0.18); padding: 18px 18px 40px; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="An ice crystal growing. Drag or use the arrow keys to tilt it in the light."></canvas>
+  <p id="hint">Drag to tilt it in the light.</p>
+  <div id="fail"></div>
+</div>
+<aside>
+  <a href="index.html">All pieces</a>
+  <h1>Fear and Love</h1>
+  <p>What if water could feel what you feel? Move the slider while the drop is freezing. Each moment is locked into the ice, from the middle outward.</p>
+  <div class="mood"><label for="mood"><span>Fear</span><span>Love</span></label><input type="range" id="mood" min="0" max="100" step="1" value="100" aria-label="From fear to love"><p id="say" aria-live="polite"></p></div>
+  <div class="ctl"><label for="word"><span>Write a word on the glass</span></label><input type="text" id="word" maxlength="40" autocomplete="off" spellcheck="false" value="thank you"></div>
+  <div class="row" style="margin-top:12px"><button id="go" class="main">Freeze a new drop</button></div>
+  <p class="note" style="margin-top:12px">Each word gives its own crystal, and the same word always gives the same one. The feeling is up to you.</p>
+
+  <h2>Where this comes from</h2>
+  <p>Masaru Emoto taped words to bottles of water, froze drops of it, and photographed the crystals. He believed that kind words made beautiful ones and cruel words made broken ones. His book <em>The Hidden Messages in Water</em> moved a great many people.</p>
+  <h2>Is it true?</h2>
+  <p>Science hasn&rsquo;t shown that it is. Two blinded studies, in <a href="https://doi.org/10.1016/j.explore.2006.06.004" target="_blank" rel="noopener">2006</a> and <a href="https://journalofscientificexploration.org/index.php/jse/article/view/117" target="_blank" rel="noopener">2008</a>, reported that viewers found crystals from water sent good intentions more beautiful. But Emoto co-wrote both, the evidence was modest, and we found no independent team that has confirmed it.</p>
+  <p>What does shape ice is temperature, moisture and chance. You can play with that in <a href="snowflake.html">Letters from the Sky</a>.</p>
+  <p>Here, though, the crystal truly answers to you, because it was made that way. Love lets all six arms grow in step. Fear shakes the water, so each arm grows alone.</p>
+  <p>And you are mostly water. Kind words do change people.</p>
+
+  <p class="note">Inspired by the work of Masaru Emoto (1943&ndash;2014). The crystals here are computed, not photographs. Growth rules based on Janko Gravner and David Griffeath, <a href="https://doi.org/10.1016/j.physd.2007.09.008" target="_blank" rel="noopener">Modeling snow crystal growth II</a>, Physica D 237, 385 (2008). The effect of the slider is an artistic invention.</p>
+</aside>
+<script>
+(function() {
+  'use strict';
+  var $ = function(id) { return document.getElementById(id); }, calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+
+  // ---------- The crystal: a full hexagon of cells, since fear breaks the symmetry ----------
+  var R = 125, FULL = 92, S = 2 * R + 3, SS = S * S, OFF = [1, -1, S, -S, 1 - S, S - 1], IN = [], far = new Uint8Array(SS).fill(1), dist = new Uint8Array(SS), ang = new Float32Array(SS), x, z;
+  for (z = -R; z <= R; z++) for (x = -R; x <= R; x++) { var m = Math.max(Math.abs(x), Math.abs(z), Math.abs(x + z)), i = (z + R + 1) * S + x + R + 1; if (m <= R) { IN.push(i); far[i] = 0; dist[i] = m; ang[i] = Math.atan2(z * 0.8660254, x + z / 2); } }
+  IN = Int32Array.from(IN);
+  function dice(text) { var h = 2166136261; for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0; return function() { h = (h + 0x6D2B79F5) >>> 0; var t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  var a, b, c, d, e, feel, rough, air, tip, t, lean3, roll, edge = new Int32Array(SS), cnt = new Uint8Array(SS), got = new Uint8Array(SS), high;
+  function begin(text) {
+    roll = dice(text.trim().toLowerCase() || 'water'); var i, k, v = roll();
+    a = new Uint8Array(SS); b = new Float64Array(SS); c = new Float64Array(SS); d = new Float64Array(SS); e = new Float64Array(SS); feel = new Float32Array(SS); air = [];
+    for (i = 0; i < 8; i++) { v = clamp(roll() < 0.4 ? roll() : v + (roll() - 0.5) * 0.5, 0.12, 1); air.push(v); } air[2] = Math.max(air[2], 0.55); air[4] = Math.max(air[4], 0.6);
+    lean3 = [roll() * 6.28, roll() * 6.28, roll() * 6.28]; rough = new Float32Array(SS); for (i = 0; i < SS; i++) rough[i] = roll() * 2 - 1;   // each cell's own trouble, felt only in fear
+    for (k = 0; k < 2; k++) { var q = rough.slice(); IN.forEach(function(i) { rough[i] = (q[i] + q[i + 1] + q[i - 1] + q[i + S] + q[i - S] + q[i + 1 - S] + q[i + S - 1]) / 4; }); }
+    d.fill(0.62); i = (R + 1) * S + R + 1; a[i] = 1; c[i] = 1; d[i] = 0; feel[i] = love; tip = t = 0; high = 0;
+  }
+  function step(love) {
+    var fear = Math.pow(1 - love, 1.7), u = clamp(tip / FULL, 0, 1) * 7, k = Math.min(6, Math.floor(u)), w = air[k] + (air[k + 1] - air[k]) * (u - k), RHO = 0.6 + 0.05 * w, BETA = 2.1 - 0.9 * w, i, j, n = IN.length, s, q, o, E = 0, y, ok, T;
+    BETA += (1.35 - BETA) * fear;
+    for (j = 0; j < n; j++) { i = IN[j]; if (a[i]) { e[i] = 0; continue; } s = d[i]; for (o = 0; o < 6; o++) { q = i + OFF[o]; s += far[q] ? RHO : a[q] ? d[i] : d[q]; } e[i] = s / 7; }
+    T = d; d = e; e = T;
+    for (j = 0; j < n; j++) { i = IN[j]; if (a[i]) continue; q = a[i + 1] + a[i - 1] + a[i + S] + a[i - S] + a[i + 1 - S] + a[i + S - 1]; if (q) { b[i] += 0.995 * d[i]; c[i] += 0.005 * d[i]; d[i] = 0; cnt[E] = q; edge[E++] = i; } }
+    for (y = 0; y < E; y++) {
+      i = edge[y]; q = cnt[y]; var hard = fear ? 1 + fear * (0.95 * rough[i] + 0.12 * Math.cos(ang[i] - lean3[0]) + 0.45 * Math.cos(3 * ang[i] + lean3[1]) + 0.3 * Math.sin(5 * ang[i] + dist[i] * 0.12 + lean3[2])) : 1; hard = Math.max(0.35, hard);
+      ok = q > 3 && (fear < 0.5 || b[i] > (fear - 0.5) * 0.5 * hard); if (q < 3) ok = b[i] >= BETA * hard; else if (q === 3) { ok = b[i] >= hard; if (!ok && b[i] >= 0.08) { s = 0; for (o = 0; o < 6; o++) { k = i + OFF[o]; s += far[k] ? RHO : d[k]; } ok = s < 0.025 * (1 - fear); } } got[y] = ok ? 1 : 0;
+    }
+    for (y = 0; y < E; y++) { i = edge[y]; if (got[y]) { a[i] = 1; c[i] += b[i]; b[i] = 0; feel[i] = love; if (dist[i] > tip) tip = dist[i]; } else { d[i] = 0.05 * b[i] + 5e-5 * c[i]; b[i] *= 0.95; c[i] *= 1 - 5e-5; } }
+    t++;
+  }
+
+  // ---------- WebGL ----------
+  var canvas = $('c'), gl = canvas.getContext('webgl2', { antialias: false });
+  if (!gl) { $('fail').style.display = 'grid'; $('fail').textContent = 'This piece needs WebGL 2, which this browser does not offer.'; return; }
+  function shader(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+  var prog = gl.createProgram(), U = {};
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, '#version 300 es\nin vec2 p; out vec2 v; void main(){ v=p; gl_Position=vec4(p,0.,1.); }'));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, ['#version 300 es', 'precision highp float; precision highp sampler2D; in vec2 v; out vec4 o;', 'uniform sampler2D D; uniform vec2 asp; uniform float zoom,time,love; uniform vec2 tilt; const float R=125.;',
+    'vec4 cell(vec2 q){ q=floor(q+.5); vec3 a=abs(vec3(q,q.x+q.y)); return max(a.x,max(a.y,a.z))>R?vec4(0.,0.,1.,0.):texelFetch(D,ivec2(q+R+1.),0); }',
+    'vec4 at(vec2 p){ float z=p.y/.8660254; vec2 q=vec2(p.x-z*.5,z), i=floor(q), f=q-i; vec4 b=cell(i+vec2(1.,0.)), c=cell(i+vec2(0.,1.)); return f.x+f.y<1.?cell(i)*(1.-f.x-f.y)+b*f.x+c*f.y:cell(i+1.)*(f.x+f.y-1.)+b*(1.-f.y)+c*(1.-f.x); }',
+    'float high(vec2 p){ vec4 s=at(p); return s.y*1.5+smoothstep(.1,.95,s.x)*1.1; }',
+    'void main(){ float cx=cos(tilt.x),sx=sin(tilt.x),cy=cos(tilt.y),sy=sin(tilt.y);',
+    ' vec3 X=vec3(cy,0.,-sy), Y=vec3(sx*sy,cx,sx*cy), N=cross(X,Y); vec3 ro=vec3(0.,0.,3.2), rd=normalize(vec3(v*asp,-3.2)); float t=-dot(ro,N)/dot(rd,N); vec3 h=ro+rd*t; vec2 p=vec2(dot(h,X),dot(h,Y))*zoom;',
+    ' vec4 s=at(p); float a=smoothstep(.36,.62,s.x), e=.8; vec2 g=vec2(high(p+vec2(e,0.))-high(p-vec2(e,0.)),high(p+vec2(0.,e))-high(p-vec2(0.,e)))/(2.*e);',
+    ' vec3 nn=normalize(N-(X*g.x+Y*g.y)*.95); vec3 L=normalize(vec3(-.55+.25*sin(time*.4),.7,.75)), L2=normalize(vec3(.8,-.35,.5)), V=-rd; float df=max(dot(nn,L),0.), sp=pow(max(dot(reflect(-L,nn),V),0.),26.), sp2=pow(max(dot(reflect(-L2,nn),V),0.),14.), rim=clamp(length(g)*1.1,0.,1.), m=clamp(s.w/max(s.x,.01),0.,1.);',
+    ' vec3 film=.5+.5*cos(6.2831*(s.y*.55+dot(nn,V)*1.6+vec3(0.,.33,.6)));',
+    ' vec3 warm=vec3(.20,.13,.15)+vec3(.62,.53,.50)*df*df*(.4+.42*min(s.y,1.7))+vec3(1.,.93,.78)*sp+vec3(1.,.6,.66)*sp2*.6+film*vec3(.26,.2,.27)*(.3+rim)+vec3(.6,.42,.3)*rim*.35;',
+    ' vec3 cold=vec3(.03,.045,.055)+vec3(.22,.27,.30)*df*df*(.4+.3*min(s.y,1.6))+vec3(.35,.5,.55)*sp*.6+vec3(.75,.12,.10)*sp2*.7+vec3(.34,.08,.07)*rim*.7;',
+    ' vec3 c=mix(cold,warm,smoothstep(.05,.95,m)); float r=length(v*asp), rip=mix(sin(r*46.-time*7.+sin(atan(v.y*asp.y,v.x*asp.x)*7.+time*2.)*1.6),sin(r*20.-time*1.3),love), glow=s.z*s.z*exp(-r*r*1.5); vec3 fog=mix(vec3(.16,.035,.035),vec3(.20,.115,.07),love)*glow*(1.+.22*rip);',
+    ' o=vec4(mix(fog,c,a),1.); }'].join('\n')));
+  gl.linkProgram(prog); gl.useProgram(prog); ['D', 'asp', 'zoom', 'time', 'love', 'tilt'].forEach(function(u) { U[u] = gl.getUniformLocation(prog, u); });
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function(q) { gl.texParameteri(gl.TEXTURE_2D, q[0], q[1]); });
+  var px = new Float32Array(SS * 4);
+  function tex() { for (var i = 0, o = 0; i < SS; i++, o += 4) { px[o] = a[i]; px[o + 1] = a[i] ? Math.min(c[i], 3) : 0; px[o + 2] = Math.min(1, d[i] / 0.65); px[o + 3] = a[i] ? feel[i] : 0; } gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, S, S, 0, gl.RGBA, gl.FLOAT, px); }
+
+  // ---------- Frame ----------
+  var love = 1, soft = 1, view = { x: -0.34, y: 0.2, zoom: 24 }, spin = 0, touched = -1e9, last = performance.now(), pace = 0, done = false;
+  function fresh() { begin($('word').value); pace = 0; done = false; tex(); if (calm) { while (tip < FULL && t < 30000) step(love); done = true; tex(); } }
+  function draw() {
+    var now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now; if (document.hidden) return;
+    var r = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r); if (!w || !h) return; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (!done) { pace = Math.min(pace + dt * FULL / 13, tip + 3); while (tip < FULL && tip <= pace && performance.now() - now < 9) step(love); tex(); done = tip >= FULL; }
+    soft += (love - soft) * (1 - Math.exp(-dt * 3)); if (!calm) spin += dt; if (!calm && now - touched > 2500) { view.x += (-0.34 + 0.1 * Math.sin(spin * 0.37) - view.x) * dt; view.y += (0.3 * Math.sin(spin * 0.23) - view.y) * dt; }
+    view.zoom += (Math.max(18, tip * 1.24 + 6) - view.zoom) * (calm ? 1 : 1 - Math.exp(-dt * 2)); gl.viewport(0, 0, w, h); var s = Math.min(w, h); gl.uniform2f(U.asp, w / s, h / s); gl.uniform1f(U.zoom, view.zoom); gl.uniform1f(U.time, spin); gl.uniform1f(U.love, soft); gl.uniform2f(U.tilt, view.x, view.y); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // ---------- Controls ----------
+  function say() { var v = love; $('say').textContent = v > 0.95 ? 'Love. All six arms grow in step.' : v > 0.7 ? 'Mostly love, with a small worry.' : v > 0.45 ? 'Torn between the two.' : v > 0.15 ? 'Fear is winning. The arms lose each other.' : 'Fear. Nothing holds together.'; }
+  $('mood').addEventListener('input', function() { love = this.value / 100; say(); }); $('mood').addEventListener('change', function() { if (done) fresh(); });
+  $('go').addEventListener('click', fresh); $('word').addEventListener('change', fresh); $('word').addEventListener('keydown', function(e) { if (e.key === 'Enter') this.blur(); });
+  var drag = null; function lean(dx, dy) { touched = performance.now(); view.y = clamp(view.y + dx, -1.15, 1.15); view.x = clamp(view.x + dy, -1.15, 1.15); }
+  canvas.addEventListener('pointerdown', function(e) { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointermove', function(e) { if (!drag) return; lean((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.006); drag = [e.clientX, e.clientY]; });
+  ['pointerup', 'pointercancel'].forEach(function(t) { canvas.addEventListener(t, function() { drag = null; }); }); canvas.addEventListener('keydown', function(e) { var d = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key]; if (d) { e.preventDefault(); lean(d[0], d[1]); } });
+  window.water = { grow: function(word, path) { $('word').value = word; begin(word); done = true; while (tip < FULL && t < 30000) step(path[Math.min(path.length - 1, Math.floor(tip / FULL * path.length))]); love = path[path.length - 1]; tex(); return t; }, state: function() { return { t: t, tip: tip, done: done }; },
+    even: function() { var bad = 0, n = 0; IN.forEach(function(i) { var zz = Math.floor(i / S) - R - 1, xx = i % S - R - 1, j = (xx + zz + R + 1) * S + (-zz + R + 1); if (a[i]) n++; if (a[i] !== a[j]) bad++; }); return bad / n; }, hash: function() { var h = 0; for (var i = 0; i < SS; i++) h = (h * 31 + a[i]) | 0; return h; } };
+  say(); fresh(); setInterval(draw, 1000 / 60);
+})();
+</script>
+</body>
+</html>

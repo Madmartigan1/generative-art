@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Letters from the Sky</title>
+<meta name="description" content="Draw the weather a snowflake falls through, and watch it grow into a shape of its own.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Generative Art">
+<meta property="og:title" content="Letters from the Sky">
+<meta property="og:description" content="Draw the weather a snowflake falls through, and watch it grow into a shape of its own.">
+<meta property="og:url" content="https://madmartigan1.github.io/generative-art/snowflake.html">
+<meta property="og:image" content="https://madmartigan1.github.io/generative-art/previews/snowflake.jpg">
+<meta property="og:image:width" content="1000">
+<meta property="og:image:height" content="625">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #000; color: #b9d8d1; font: 14px/1.55 'Courier New', monospace;
+    display: grid; grid-template-columns: minmax(0, 1fr) 392px; overflow: hidden;
+  }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #c:focus-visible { outline: 1px solid #64dcc8; outline-offset: -3px; }
+  #hint { position: absolute; left: 24px; bottom: 20px; right: 24px; pointer-events: none; color: #93b8b0; }
+  #fail { position: absolute; inset: 0; display: none; place-content: center; padding: 32px; text-align: center; background: #000; }
+  aside { overflow-y: auto; padding: 24px 26px 40px; border-left: 1px solid rgba(0,200,160,0.18); background: #030807; }
+  a { color: #64dcc8; text-underline-offset: 3px; }
+  h1 { font-size: 25px; line-height: 1.2; color: #e2fff8; margin: 14px 0 6px; }
+  aside p { margin-bottom: 12px; }
+  .note { color: #93b8b0; }
+  button { font: inherit; color: inherit; background: none; cursor: pointer; padding: 8px 6px; border: 1px solid rgba(0,200,160,0.35); border-radius: 7px; }
+  button:hover { background: rgba(0,200,160,0.1); }
+  button[aria-pressed="true"] { background: rgba(0,200,160,0.2); color: #e2fff8; border-color: #64dcc8; }
+  button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #64dcc8; outline-offset: 2px; }
+  fieldset { border: 0; margin-top: 14px; min-width: 0; }
+  legend, .ctl label { color: #b9d8d1; margin-bottom: 5px; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; min-width: 0; }
+  .ctl { margin-top: 14px; }
+  .ctl label { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+  output { color: #e2fff8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; height: 28px; accent-color: #64dcc8; cursor: pointer; display: block; }
+  .wrap { flex-wrap: wrap; } .wrap button { flex: 1 1 42%; }
+  .main { background: #64dcc8; color: #00201b; border-color: #64dcc8; font-weight: 700; }
+  .main:hover { background: #8cebda; }
+  h2 { font-size: 19px; line-height: 1.3; color: #e2fff8; margin-bottom: 8px; } sub { font-size: 0.7em; line-height: 0; }
+  #read div { display: flex; justify-content: space-between; gap: 14px; } #read dt { color: #93b8b0; } #read dd { color: #e2fff8; text-align: right; }
+  h2 { margin-top: 22px; } button:disabled { opacity: 0.6; cursor: default; } #read { margin-top: 14px; }
+  #sky { position: absolute; inset: 0; width: 100%; height: 100%; } #c { touch-action: none; }
+  .plot { margin: 14px 0; } .plot canvas { display: block; width: 100%; height: 170px; margin: 6px 0; border: 1px solid rgba(0,200,160,0.22); border-radius: 7px; background: #000; cursor: crosshair; touch-action: none; }
+  .plot canvas:focus-visible { outline: 2px solid #64dcc8; outline-offset: 2px; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: #64dcc8; }
+  pre { margin: 10px 0; padding: 12px; max-height: 240px; overflow: auto; background: #000; border: 1px solid rgba(0,200,160,0.18); border-radius: 7px; font: 12.5px/1.5 'Courier New', monospace; }
+  details .note { margin-top: 10px; }
+  @media (max-width: 860px) {
+    body { display: block; overflow: auto; }
+    #stage { height: 56vh; height: 56svh; }
+    #hint { left: 16px; bottom: 10px; right: 16px; font-size: 13px; }
+    aside { border-left: 0; border-top: 1px solid rgba(0,200,160,0.18); padding: 18px 18px 40px; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <canvas id="c" tabindex="0" aria-label="A snowflake growing. Drag or use the arrow keys to tilt it in the light."></canvas>
+  <p id="hint">Drag to tilt it in the light.</p>
+  <div id="fail"></div>
+</div>
+<aside>
+  <a href="index.html">All pieces</a>
+  <h1>Letters from the Sky</h1>
+  <p>A snowflake is a diary of its fall. Every change in the air is written into the ice, from the middle outward.</p>
+  <div class="plot"><div>The air it falls through</div><canvas id="air" tabindex="0" role="group" aria-label="Weather curve. Left and right choose a point, up and down change how damp the air is."></canvas><p class="note" id="a-text" aria-live="polite">Draw on the chart to change the weather.</p></div>
+  <div class="row"><button id="go" class="main">Let one fall</button><button id="again">Same weather again</button></div>
+  <fieldset><legend>Or try</legend><div class="row wrap" id="kind"><button data-v="plate">Plate</button><button data-v="star">Star</button><button data-v="fern">Fern</button><button data-v="flower">Flower</button></div></fieldset>
+  <dl id="read"></dl>
+
+  <h2>Why six arms?</h2>
+  <p>Water molecules lock together in hexagons as they freeze. That tiny six-sided pattern is still there when the crystal is big enough to see.</p>
+  <h2>Why do the arms match?</h2>
+  <p>They never signal to each other. They just fall through the same air at the same moment, so the same things happen to all six.</p>
+  <h2>Why is each one different?</h2>
+  <p>In damp air, the tips reach fresh vapor first and race ahead, so branches form. In drier air the edges have time to fill in, and the flake grows flat plates. No two flakes drift through quite the same mix.</p>
+  <p>Ukichiro Nakaya, who grew the first snowflakes in a laboratory in the 1930s, called them letters sent from the sky.</p>
+
+  <p class="note">The dim glow around the ice is water vapor. It gets dark where the crystal has used it up. This is a flat, simplified model: real shapes also depend on temperature, which can turn snow into columns and needles, and real flakes are rarely this perfect.</p>
+  <p class="note">Growth rules based on Janko Gravner and David Griffeath, <a href="https://doi.org/10.1016/j.physd.2007.09.008" target="_blank" rel="noopener">Modeling snow crystal growth II</a>, Physica D 237, 385 (2008). For the science of real ones, see Kenneth Libbrecht&rsquo;s <a href="https://arxiv.org/abs/1910.06389" target="_blank" rel="noopener">Snow Crystals</a>.</p>
+  <details><summary>Grow it in MATLAB <span class="note">(AI-generated code - tested in GNU Octave)</span></summary>
+    <pre id="mat" tabindex="0"></pre>
+    <div class="row"><button id="copy">Copy</button><button id="save">Save .m file</button></div>
+    <p class="note">It can take a few minutes to run. Checked with <a href="https://octave.org/" target="_blank" rel="noopener">GNU Octave</a> 11.3, the free, open-source program that runs MATLAB-style code. It regrew three flakes from the first cell to the same point, and every ice cell matched this page. Not yet run in MATLAB itself.</p>
+  </details>
+</aside>
+<script>
+(function() {
+  'use strict';
+  var $ = function(id) { return document.getElementById(id); }, calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+
+  // ---------- The crystal. All twelve mirror-image slices are the same, so only one is computed ----------
+  var R = 200, FULL = 148, ALPHA = 0.08, THETA = 0.025, KAPPA = 0.005, MU = 0.05, GAMMA = 5e-5;
+  var M = [], ID = new Int32Array((R + 1) * (R + 1)).fill(-1), n = 0, m, k;
+  for (m = 0; m <= R; m++) for (k = 0; k <= m >> 1; k++) { ID[m * (R + 1) + k] = n++; M.push([m, k]); }
+  function fold(x, z) { var a = Math.abs(x), b = Math.abs(z), c = Math.abs(x + z), hi = Math.max(a, b, c); return hi > R ? -1 : ID[hi * (R + 1) + Math.min(a, b, c)]; }
+  var NB = new Int32Array(n * 6); M.forEach(function(p, i) { [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].forEach(function(d, j) { NB[i * 6 + j] = fold(p[0] + d[0], -p[1] + d[1]); }); });
+  function moisture(air, tip) { var x = clamp(tip / FULL, 0, 1) * (air.length - 1), i = Math.min(air.length - 2, Math.floor(x)); return air[i] + (air[i + 1] - air[i]) * (x - i); }
+  function rho(w) { return 0.6 + 0.05 * w; }                 // vapor far away
+  function beta(w) { return 2.1 - 0.9 * w; }                 // how much ice an exposed edge needs before it holds
+  function Flake(air) { var f = { air: air.slice(), a: new Uint8Array(n), b: new Float64Array(n), c: new Float64Array(n), d: new Float64Array(n), e: new Float64Array(n), t: 0, tip: 0, size: 1 }; f.d.fill(rho(air[0])); f.a[0] = 1; f.c[0] = 1; f.d[0] = 0; return f; }
+  var edge = new Int32Array(n), cnt = new Uint8Array(n), got = new Uint8Array(n);
+  function step(f) {
+    var w = moisture(f.air, f.tip), RHO = rho(w), BETA = beta(w), a = f.a, b = f.b, c = f.c, d = f.d, e = f.e, i, j, k, s, q, E = 0, ok, x;
+    for (i = 0; i < n; i++) { if (a[i]) { e[i] = 0; continue; } s = d[i]; for (j = i * 6, k = j + 6; j < k; j++) { q = NB[j]; s += q < 0 ? RHO : a[q] ? d[i] : d[q]; } e[i] = s / 7; }   // vapor spreads
+    f.d = e; f.e = d; d = e;
+    for (i = 0; i < n; i++) { if (a[i]) continue; q = 0; for (j = i * 6; j < i * 6 + 6; j++) { k = NB[j]; if (k >= 0 && a[k]) q++; } if (q) { b[i] += (1 - KAPPA) * d[i]; c[i] += KAPPA * d[i]; d[i] = 0; cnt[E] = q; edge[E++] = i; } }   // and freezes onto the edge
+    for (x = 0; x < E; x++) { i = edge[x]; q = cnt[x]; ok = q > 3; if (q < 3) ok = b[i] >= BETA; else if (q === 3) { ok = b[i] >= 1; if (!ok && b[i] >= ALPHA) { s = 0; for (j = i * 6; j < i * 6 + 6; j++) { k = NB[j]; s += k < 0 ? RHO : d[k]; } ok = s < THETA; } } got[x] = ok ? 1 : 0; }
+    for (x = 0; x < E; x++) { i = edge[x]; if (got[x]) { a[i] = 1; c[i] += b[i]; b[i] = 0; if (M[i][0] > f.tip) f.tip = M[i][0]; f.size += M[i][1] === 0 || 2 * M[i][1] === M[i][0] ? 6 : 12; } else { d[i] = MU * b[i] + GAMMA * c[i]; b[i] *= 1 - MU; c[i] *= 1 - GAMMA; } }   // the rest melts a little
+    f.t++;
+  }
+
+  // ---------- Weather ----------
+  var KIND = { plate: [0.1, 0.05, 0.05, 0.1, 0.1, 0.05, 0.1, 0.1], star: [0.05, 0.1, 0.75, 0.7, 0.6, 0.7, 0.6, 0.35], fern: [1, 1, 0.95, 1, 1, 0.95, 1, 1], flower: [0.8, 0.75, 0.1, 0.1, 0.8, 0.8, 0.1, 0.05] };
+  function weather() { var a = [], v = Math.random(), i; for (i = 0; i < 8; i++) { v = clamp(Math.random() < 0.35 ? Math.random() : v + (Math.random() - 0.5) * 0.45, 0.03, 1); a.push(+v.toFixed(3)); } if (Math.max.apply(null, a.slice(2, 6)) < 0.45) a[3] = a[4] = 0.8; return a; }
+  var air = weather(), flake = Flake(air), done = false, wait = 0, fallen = 0, auto = true, pace = 0;
+  function grow(a) { air = a.slice(); flake = Flake(air); done = false; wait = 0; pace = 0; tex(); chart(); $('mat').textContent = matlab(); read(); }
+
+  // ---------- WebGL ----------
+  var canvas = $('c'), gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+  if (!gl) { $('fail').style.display = 'grid'; $('fail').textContent = 'This piece needs WebGL 2, which this browser does not offer.'; return; }
+  function shader(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+  var prog = gl.createProgram(), U = {};
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, '#version 300 es\nin vec2 p; out vec2 v; void main(){ v=p; gl_Position=vec4(p,0.,1.); }'));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, ['#version 300 es', 'precision highp float; precision highp sampler2D; in vec2 v; out vec4 o;', 'uniform sampler2D D; uniform vec2 asp; uniform float zoom,mist,time; uniform vec2 tilt; const float R=200.;',
+    'vec3 cell(vec2 q){ q=floor(q+.5); vec3 a=abs(vec3(q,q.x+q.y)); float hi=max(a.x,max(a.y,a.z)), lo=min(a.x,min(a.y,a.z)); return hi>R?vec3(0.,0.,1.):texelFetch(D,ivec2(int(hi),int(lo)),0).xyz; }',
+    'vec3 at(vec2 p){ float z=p.y/.8660254; vec2 q=vec2(p.x-z*.5,z), i=floor(q), f=q-i; vec3 b=cell(i+vec2(1.,0.)), c=cell(i+vec2(0.,1.)); return f.x+f.y<1.?cell(i)*(1.-f.x-f.y)+b*f.x+c*f.y:cell(i+1.)*(f.x+f.y-1.)+b*(1.-f.y)+c*(1.-f.x); }',
+    'float high(vec2 p){ vec3 s=at(p); return s.y*1.5+smoothstep(.1,.95,s.x)*1.1; }',
+    'void main(){ float cx=cos(tilt.x),sx=sin(tilt.x),cy=cos(tilt.y),sy=sin(tilt.y);',
+    ' vec3 X=vec3(cy,0.,-sy), Y=vec3(sx*sy,cx,sx*cy), N=cross(X,Y); vec3 ro=vec3(0.,0.,3.2), rd=normalize(vec3(v*asp,-3.2)); float t=-dot(ro,N)/dot(rd,N); vec3 h=ro+rd*t; vec2 p=vec2(dot(h,X),dot(h,Y))*zoom;',
+    ' vec3 s=at(p); float a=smoothstep(.36,.62,s.x), e=.9; vec2 g=vec2(high(p+vec2(e,0.))-high(p-vec2(e,0.)),high(p+vec2(0.,e))-high(p-vec2(0.,e)))/(2.*e);',
+    ' vec3 nn=normalize(N-(X*g.x+Y*g.y)*.95); vec3 L=normalize(vec3(-.55+.25*sin(time*.4),.7,.75)), L2=normalize(vec3(.8,-.35,.5)), V=-rd; float df=max(dot(nn,L),0.), sp=pow(max(dot(reflect(-L,nn),V),0.),26.), sp2=pow(max(dot(reflect(-L2,nn),V),0.),14.), rim=clamp(length(g)*1.1,0.,1.);',
+    ' vec3 film=.5+.5*cos(6.2831*(s.y*.55+dot(nn,V)*1.6+vec3(0.,.33,.6))); vec3 c=vec3(.07,.13,.2)+vec3(.30,.44,.54)*df*df*(.4+.42*min(s.y,1.7))+vec3(.75,.92,1.)*sp*.9+vec3(.45,.65,1.)*sp2*.5+film*vec3(.12,.14,.2)*(.3+rim)+vec3(.35,.55,.7)*rim*.35;',
+    ' float fog=mist*s.z*s.z*exp(-dot(v*asp,v*asp)*1.7)*(1.-a); o=vec4(c*a+vec3(.05,.16,.19)*fog,a*.96+fog*.12); }'].join('\n')));
+  gl.linkProgram(prog); gl.useProgram(prog); ['D', 'asp', 'zoom', 'mist', 'time', 'tilt'].forEach(function(u) { U[u] = gl.getUniformLocation(prog, u); });
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function(q) { gl.texParameteri(gl.TEXTURE_2D, q[0], q[1]); });
+  var TW = R + 1, TH = (R >> 1) + 1, px = new Float32Array(TW * TH * 4);
+  function tex() { for (var i = 0; i < n; i++) { var o = (M[i][1] * TW + M[i][0]) * 4; px[o] = flake.a[i]; px[o + 1] = flake.a[i] ? flake.c[i] : 0; px[o + 2] = flake.d[i] / 0.65; } gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TW, TH, 0, gl.RGBA, gl.FLOAT, px); }
+  var view = { x: -0.38, y: 0.3, zoom: 30 }, spin = 0, touched = -1e9;
+  function paint(w, h, zoom, tx, ty, mist) { gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); var s = Math.min(w, h); gl.uniform2f(U.asp, w / s, h / s); gl.uniform1f(U.zoom, zoom); gl.uniform1f(U.mist, mist); gl.uniform1f(U.time, calm ? 0 : spin); gl.uniform2f(U.tilt, tx, ty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+
+  // ---------- Earlier flakes drift down behind ----------
+  var sky = $('sky'), sg = sky.getContext('2d'), old = [];
+  function keep() {
+    var c = document.createElement('canvas'), w = canvas.width, h = canvas.height, s = Math.min(w, h); c.width = c.height = 200; paint(w, h, flake.tip * 1.12 + 3, 0, 0, 0); c.getContext('2d').drawImage(canvas, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 200, 200);
+    for (var i = 0; i < 3; i++) old.push({ c: c, x: Math.random(), y: -0.1 - Math.random() * 0.9, s: 0.05 + Math.random() * 0.09, a: Math.random() * 6, v: (Math.random() - 0.5) * 0.5, p: Math.random() * 6 }); while (old.length > 45) old.shift(); if (calm) old.forEach(function(o) { if (o.y < 0) o.y = Math.random(); });
+  }
+  function drift(dt) {
+    var w = canvas.width, h = canvas.height; if (sky.width !== w || sky.height !== h) { sky.width = w; sky.height = h; } sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, w, h);
+    old.forEach(function(o) { if (!calm) { o.y += dt * (0.012 + o.s * 0.35); o.a += dt * o.v; o.p += dt; } if (o.y > 1.12) { o.y = -0.12; o.x = Math.random(); } var s = o.s * Math.min(w, h) * 1.5; sg.setTransform(1, 0, 0, 1, (o.x + Math.sin(o.p * 0.5) * 0.012) * w, o.y * h); sg.rotate(o.a); sg.globalAlpha = 0.12 + o.s * 2.4; sg.drawImage(o.c, -s / 2, -s / 2, s, s); }); sg.globalAlpha = 1;
+  }
+
+  // ---------- Frame ----------
+  var last = performance.now(), shownTip = -1;
+  function draw() {
+    var now = performance.now(), dt = Math.min((now - last) / 1000, 0.1), t0; last = now; if (document.hidden) return;
+    var r = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r); if (!w || !h) return; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (!done) {
+      if (calm && !fallen) while (flake.tip < FULL && flake.t < 60000) step(flake);
+      t0 = now; pace = Math.min(pace + dt * FULL / 8, flake.tip + 3); while (flake.tip < FULL && flake.tip <= pace && performance.now() - t0 < 9) step(flake); tex();
+      if (flake.tip !== shownTip) { shownTip = flake.tip; chart(); read(); }
+      if (flake.tip >= FULL) { done = true; fallen++; wait = 7; keep(); read(); }
+    } else if (auto && !calm && (wait -= dt) <= 0) grow(weather());
+    spin += dt; if (!calm && now - touched > 2500) { view.x += (-0.38 + 0.1 * Math.sin(spin * 0.37) - view.x) * dt; view.y += (0.32 * Math.sin(spin * 0.23) - view.y) * dt; }
+    var goal = Math.max(24, flake.tip * 1.22 + 6); view.zoom += (goal - view.zoom) * (calm ? 1 : 1 - Math.exp(-dt * 2)); drift(dt); paint(w, h, view.zoom, view.x, view.y, 1);
+  }
+
+  // ---------- Panel ----------
+  var sel = -1;
+  function fit(id) { var c = $(id), r = Math.min(window.devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight; c.width = Math.round(w * r); c.height = Math.round(h * r); var x = c.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.font = "12px 'Courier New', monospace"; return { x: x, w: w, h: h }; }
+  function chart() {
+    var g = fit('air'), x = g.x, y = function(v) { return g.h - 24 - v * (g.h - 46); }, i, X = function(i) { return 10 + i / 7 * (g.w - 20); }, at = 10 + flake.tip / FULL * (g.w - 20);
+    var sh = x.createLinearGradient(0, 0, 0, g.h); sh.addColorStop(0, 'rgba(120,200,255,0.30)'); sh.addColorStop(1, 'rgba(120,200,255,0.02)'); x.fillStyle = sh; x.beginPath(); x.moveTo(X(0), y(0)); air.forEach(function(v, i) { x.lineTo(X(i), y(v)); }); x.lineTo(X(7), y(0)); x.fill();
+    x.strokeStyle = '#a9dcff'; x.lineWidth = 2; x.beginPath(); air.forEach(function(v, i) { if (i) x.lineTo(X(i), y(v)); else x.moveTo(X(i), y(v)); }); x.stroke(); air.forEach(function(v, i) { x.fillStyle = i === sel ? '#ffd58a' : '#e2fff8'; x.beginPath(); x.arc(X(i), y(v), i === sel ? 5 : 3.2, 0, 7); x.fill(); });
+    x.strokeStyle = 'rgba(255,213,138,0.8)'; x.lineWidth = 1; x.beginPath(); x.moveTo(at, 4); x.lineTo(at, g.h - 20); x.stroke(); x.fillStyle = '#93b8b0'; x.fillText('damp: branches', 8, 14); x.fillText('middle', 8, g.h - 6); x.textAlign = 'right'; x.fillText('tips', g.w - 8, g.h - 6); x.textAlign = 'center'; x.fillText('dry: plates', g.w / 2, g.h - 6); x.textAlign = 'left';
+  }
+  function read() { $('read').innerHTML = [['Ice cells', flake.size.toLocaleString('en-US')], ['Steps', flake.t.toLocaleString('en-US')], ['Flakes grown', fallen]].map(function(q) { return '<div><dt>' + q[0] + '</dt><dd>' + q[1] + '</dd></div>'; }).join(''); }
+  $('go').addEventListener('click', function() { auto = true; grow(weather()); }); $('again').addEventListener('click', function() { auto = false; grow(air); });
+  $('kind').addEventListener('click', function(e) { var v = e.target.dataset.v; if (v) { auto = false; grow(KIND[v]); } });
+  var A = $('air'), pen = null;
+  function dab(e) { var b = A.getBoundingClientRect(), i = clamp((e.clientX - b.left - 10) / (b.width - 20) * 7, 0, 7), v = clamp((b.height - 24 - (e.clientY - b.top)) / (b.height - 46), 0, 1), j = Math.round(i), q = pen === null ? j : pen, s = j >= q ? 1 : -1, v0 = air[q]; for (var u = q; ; u += s) { air[u] = +(q === j ? v : v0 + (v - v0) * (u - q) / (j - q)).toFixed(3); if (u === j) break; } pen = j; chart(); }
+  A.addEventListener('pointerdown', function(e) { auto = false; air = air.slice(); pen = null; sel = -1; A.setPointerCapture(e.pointerId); dab(e); });
+  A.addEventListener('pointermove', function(e) { if (pen !== null) dab(e); }); ['pointerup', 'pointercancel'].forEach(function(t) { A.addEventListener(t, function() { if (pen !== null) { pen = null; grow(air); } }); });
+  A.addEventListener('keydown', function(e) { var k = e.key; if (!/^Arrow/.test(k)) return; e.preventDefault(); if (sel < 0) sel = 0; else if (k === 'ArrowLeft') sel = Math.max(0, sel - 1); else if (k === 'ArrowRight') sel = Math.min(7, sel + 1); else { auto = false; var a = air.slice(); a[sel] = +clamp(a[sel] + (k === 'ArrowUp' ? 0.1 : -0.1), 0, 1).toFixed(3); grow(a); } chart(); $('a-text').textContent = 'Point ' + (sel + 1) + ' of 8: ' + Math.round(air[sel] * 100) + '% damp.'; });
+  A.addEventListener('blur', function() { sel = -1; chart(); });
+  var drag = null; canvas.addEventListener('pointerdown', function(e) { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  function lean(dx, dy) { touched = performance.now(); view.y = clamp(view.y + dx, -1.15, 1.15); view.x = clamp(view.x + dy, -1.15, 1.15); }
+  canvas.addEventListener('pointermove', function(e) { if (!drag) return; lean((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.006); drag = [e.clientX, e.clientY]; }); ['pointerup', 'pointercancel'].forEach(function(t) { canvas.addEventListener(t, function() { drag = null; }); });
+  canvas.addEventListener('keydown', function(e) { var d = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key]; if (d) { e.preventDefault(); lean(d[0], d[1]); } }); window.addEventListener('resize', chart);
+
+  // ---------- MATLAB ----------
+  function matlab() {
+    return ['% Grow this snowflake on a grid of hexagonal cells', '% Rules based on Gravner & Griffeath, Physica D 237, 385 (2008)', 'air = [' + air.join(' ') + '];   % how damp it is, from the middle to the tips', 'full = ' + FULL + ';                 % how far the arms reach', '',
+      'R = ' + R + '; [x, z] = meshgrid(-R-1:R+1); far = max(max(abs(x), abs(z)), abs(x+z)) > R;', 'dist = max(max(abs(x), abs(z)), abs(x+z));', 'K = [0 1 1; 1 0 1; 1 1 0];       % the six neighbors', 'ice = (dist == 0); b = zeros(size(x)); c = double(ice);', 'd = (0.6 + 0.05*air(1)) * ~ice; tip = 0;',
+      'while tip < full', '  w = interp1(0:numel(air)-1, air, tip/full*(numel(air)-1));', '  rho = 0.6 + 0.05*w; beta = 2.1 - 0.9*w; d(far) = rho;', '  near = conv2(double(ice), K, \'same\');', '  d = (d + conv2(d, K, \'same\') + near.*d) / 7; d(ice) = 0; d(far) = rho;   % vapor spreads',
+      '  edge = near > 0 & ~ice & ~far;', '  b(edge) = b(edge) + 0.995*d(edge); c(edge) = c(edge) + 0.005*d(edge); d(edge) = 0;   % and freezes', '  dry = conv2(d, K, \'same\') < 0.025;', '  new = edge & (near > 3 | (near < 3 & b >= beta) | (near == 3 & (b >= 1 | (b >= 0.08 & dry))));',
+      '  c(new) = c(new) + b(new); b(new) = 0; ice = ice | new; tip = max(dist(ice));', '  m = edge & ~new; d(m) = 0.05*b(m) + 5e-5*c(m); b(m) = 0.95*b(m); c(m) = (1 - 5e-5)*c(m);   % a little melts', 'end', 'fprintf(\'%d ice cells\\n\', sum(ice(:)))',
+      'figure; scatter(x(ice) + z(ice)/2, z(ice)*sqrt(3)/2, 6, c(ice), \'filled\'); axis equal off; colormap(bone)'].join('\n') + '\n';
+  }
+  $('copy').addEventListener('click', function() { var b = this; function say(s) { b.textContent = s; setTimeout(function() { b.textContent = 'Copy'; }, 1600); } function mark() { var r = document.createRange(); r.selectNodeContents($('mat')); getSelection().removeAllRanges(); getSelection().addRange(r); say('Selected'); } if (navigator.clipboard) navigator.clipboard.writeText($('mat').textContent).then(function() { say('Copied'); }, mark); else mark(); });
+  $('save').addEventListener('click', function() { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('mat').textContent], { type: 'text/plain' })); a.download = 'snowflake.m'; a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000); });
+  window.snow = { grow: function(a) { auto = false; grow(a); }, state: function() { return { t: flake.t, tip: flake.tip, done: done, size: flake.size }; }, finish: function() { while (flake.tip < FULL && flake.t < 90000) step(flake); }, kinds: KIND, weather: weather,
+    test: function(a, stop) { var f = Flake(a), i, s = 0; while (f.tip < stop) step(f); return { t: f.t, size: f.size, c: M.map(function(p, i) { return f.a[i] ? f.c[i] : 0; }), cells: M }; } };
+  tex(); chart(); read(); $('mat').textContent = matlab(); setInterval(draw, 1000 / 60);
+})();
+</script>
+</body>
+</html>

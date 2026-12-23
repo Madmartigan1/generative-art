@@ -12,6 +12,8 @@ Generative art and interactive visualizations built with HTML5 Canvas, WebGL and
 | [Particle Collider](https://madmartigan1.github.io/generative-art/particle-collider.html) | Smash protons together inside a simplified detector, follow the pieces, and hunt for the Higgs boson in the pile of results. |
 | [Particle Sky](https://madmartigan1.github.io/generative-art/particle-sky.html) | A night sky of 232 measured particles. Tap one to hear it, or let time run and see which survive. |
 | [The Quantum Lockpick](https://madmartigan1.github.io/generative-art/quantum-lockpick.html) | Turn the dial until the dots line up, and watch Shor's algorithm split a number into its secret primes. |
+| [Letters from the Sky](https://madmartigan1.github.io/generative-art/snowflake.html) | Draw the weather a snowflake falls through, and watch it grow into a shape of its own. |
+| [Fear and Love](https://madmartigan1.github.io/generative-art/fear-and-love.html) | One slider from fear to love, and an ice crystal that freezes the feeling into its shape. Inspired by Masaru Emoto. |
 | [Quantum Observer Effect](https://madmartigan1.github.io/generative-art/quantum-eye.html) | Photons travel as waves until the eye sees them. |
 | [Hot Dog Enlightenment](https://madmartigan1.github.io/generative-art/hot_dog.html) | Ten hot dogs, eight buns, and inner peace. |
 
@@ -19,7 +21,7 @@ Generative art and interactive visualizations built with HTML5 Canvas, WebGL and
 
 Each piece is a single HTML file with no libraries and nothing to install. Download one, open it in a browser, and it runs.
 
-*Shapes of Spacetime*, *Curved-Space Circuit*, *Black Hole in a Circuit*, *Particle Collider*, *Particle Sky* and *The Quantum Lockpick* grew out of memories of plotting surfaces in MATLAB and simulating circuits in PSpice at university. All six were written with [Claude Code](https://claude.com/claude-code), and all six can show you code to run yourself:
+*Shapes of Spacetime*, *Curved-Space Circuit*, *Black Hole in a Circuit*, *Particle Collider*, *Particle Sky*, *The Quantum Lockpick* and *Letters from the Sky* grew out of memories of plotting surfaces in MATLAB and simulating circuits in PSpice at university. All seven were written with [Claude Code](https://claude.com/claude-code), and all seven can show you code to run yourself:
 
 - **Shapes of Spacetime** gives a short MATLAB script for every shape, using your current slider values.
 - **Curved-Space Circuit** exports the circuit on screen as a PSpice netlist and as a MATLAB script.
@@ -27,6 +29,9 @@ Each piece is a single HTML file with no libraries and nothing to install. Downl
 - **Particle Collider** exports the collision on screen as a MATLAB script, and the amplifier that reads out a silicon sensor as a PSpice netlist.
 - **Particle Sky** exports its whole table of particles as a MATLAB script that works out the lifetimes and plots them.
 - **The Quantum Lockpick** exports the simulated algorithm as a MATLAB script, for the lock and guess on screen.
+- **Letters from the Sky** exports the snowflake on screen, weather and all, as a MATLAB script.
+
+*Fear and Love* was also written with Claude Code. It uses the same ice as *Letters from the Sky*, but what the slider does is an artistic invention, so there is nothing to export or check against.
 
 ### How the code was checked
 
@@ -40,6 +45,7 @@ Each piece is a single HTML file with no libraries and nothing to install. Downl
 | [ngspice](https://ngspice.sourceforge.io/) 47 | The amplifier pulse from the same six collisions | Within 0.1% of the peak voltage |
 | [GNU Octave](https://octave.org/) 11.3 | The lifetimes of all 232 entries in Particle Sky | Same values |
 | [GNU Octave](https://octave.org/) 11.3 | The Quantum Lockpick's six locks | Same chances and same factors |
+| [GNU Octave](https://octave.org/) 11.3 | Three partly grown snowflakes, up to 9,859 cells each | Every cell the same |
 
 Octave runs MATLAB-style code and ngspice runs SPICE netlists. Both are free and open source. The exports have not yet been run in MATLAB or PSpice themselves.
 
@@ -58,6 +64,13 @@ Octave runs MATLAB-style code and ngspice runs SPICE netlists. Both are free and
   - CMS Collaboration, *Commissioning and Performance of the CMS Silicon Strip Tracker with Cosmic Ray Muons*, JINST 5, T03008 (2010). [Free on arXiv](https://arxiv.org/abs/0911.4996).
   - Z and Higgs boson masses from the [Particle Data Group](https://pdg.lbl.gov/).
   - The detector here is simplified, and Higgs bosons appear far more often than in real life.
+- **The snowflakes:**
+  - J. Gravner and D. Griffeath, *Modeling snow crystal growth II: A mesoscopic lattice map with plausible dynamics*, Physica D 237, 385 (2008). [Paper](https://doi.org/10.1016/j.physd.2007.09.008). The growth rules in both ice pieces are based on this model.
+  - K. G. Libbrecht, *Snow Crystals* (2019). [Free on arXiv](https://arxiv.org/abs/1910.06389).
+- **Fear and Love:**
+  - Inspired by Masaru Emoto, author of *The Hidden Messages in Water*. His claim that feelings shape ice has not been independently confirmed, and the page says so.
+  - D. Radin et al., *Double-Blind Test of the Effects of Distant Intention on Water Crystal Formation*, EXPLORE 2, 408 (2006). [Paper](https://doi.org/10.1016/j.explore.2006.06.004).
+  - D. Radin et al., *Effects of Distant Intention on Water Crystal Formation: A Triple-Blind Replication*, Journal of Scientific Exploration 22(4) (2008). [Paper](https://journalofscientificexploration.org/index.php/jse/article/view/117).
 - **The quantum lockpick:**
   - P. W. Shor, *Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer*, SIAM Journal on Computing (1997). [Free on arXiv](https://arxiv.org/abs/quant-ph/9508027).
   - S. Aaronson, [*Shor, I'll do it*](https://scottaaronson.blog/?p=208). The picture of tries that line up or cancel owes a lot to this essay.
