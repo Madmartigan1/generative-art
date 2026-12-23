@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shapes of Spacetime</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #000;
+    color: #b9d8d1;
+    font: 14px/1.55 'Courier New', monospace;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  canvas:focus-visible { outline: 1px solid #64dcc8; outline-offset: -3px; }
+  #fail { position: absolute; inset: 0; display: none; place-content: center; padding: 32px; text-align: center; background: #000; }
+  nav {
+    grid-column: 1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
+    border-top: 1px solid rgba(0,200,160,0.18);
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  nav button { padding: 14px 4px; font-size: 13px; color: #82aaa2; border-top: 2px solid transparent; margin-top: -1px; }
+  nav button:hover { color: #d8fff6; background: rgba(0,200,160,0.06); }
+  nav button[aria-pressed="true"] { color: #d8fff6; border-top-color: #64dcc8; background: rgba(0,200,160,0.09); }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #64dcc8; outline-offset: 2px; }
+  aside {
+    grid-column: 2; grid-row: 1 / 3; overflow-y: auto; padding: 28px 26px;
+    border-left: 1px solid rgba(0,200,160,0.18); background: #030807;
+  }
+  h1 { font-size: 25px; line-height: 1.2; color: #e2fff8; font-weight: 700; text-wrap: balance; }
+  .who { color: #82aaa2; margin-top: 2px; }
+  .eq { font: italic 20px/1.7 Cambria, 'Times New Roman', serif; color: #ffd58a; margin: 18px 0 14px; }
+  .eq sup, .eq sub { font-size: 0.66em; line-height: 0; }
+  .ctl { margin-top: 18px; }
+  .ctl label { display: flex; justify-content: space-between; gap: 12px; }
+  .ctl output { color: #e2fff8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; height: 28px; accent-color: #64dcc8; cursor: pointer; display: block; }
+  .row { display: flex; gap: 10px; margin-top: 14px; }
+  .row button { flex: 1; padding: 9px 6px; border: 1px solid rgba(0,200,160,0.35); border-radius: 7px; }
+  .row button:hover { background: rgba(0,200,160,0.1); }
+  .row button[aria-pressed="true"] { background: rgba(0,200,160,0.18); color: #e2fff8; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; margin: 20px 0; padding: 14px 0;
+       border: solid rgba(0,200,160,0.18); border-width: 1px 0; }
+  dt { color: #93b8b0; }
+  dd { color: #e2fff8; text-align: right; font-variant-numeric: tabular-nums; }
+  aside p { margin-bottom: 12px; }
+  .note { color: #93b8b0; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: #64dcc8; }
+  pre { margin-top: 10px; padding: 12px; background: #000; border: 1px solid rgba(0,200,160,0.18); border-radius: 7px;
+        font: 12.5px/1.5 'Courier New', monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+  .credit { margin-top: 10px; }
+  .credit a { color: #64dcc8; }
+  @media (max-width: 860px) {
+    body { display: block; overflow: auto; }
+    #stage { height: 54vh; height: 54svh; }
+    nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    nav button { padding: 11px 2px; font-size: 12px; }
+    aside { border-left: 0; border-top: 1px solid rgba(0,200,160,0.18); padding: 22px 18px 40px; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="3D view. Drag or use the arrow keys to rotate; scroll, pinch or use plus and minus to zoom."></canvas>
+  <div id="fail"></div>
+</div>
+<nav id="nav" aria-label="Shapes"></nav>
+<aside>
+  <h1 id="name"></h1>
+  <div class="who" id="who"></div>
+  <div class="eq" id="eq"></div>
+  <div id="ctls"></div>
+  <div class="row">
+    <button id="sweep" aria-pressed="false">Animate</button>
+    <button id="reset">Reset</button>
+  </div>
+  <dl id="read"></dl>
+  <p id="see"></p>
+  <p class="note" id="truth"></p>
+  <details><summary>Draw it in MATLAB <span class="note">(AI-generated code - tested in GNU Octave)</span></summary><pre id="mat"></pre>
+    <p class="note credit">Checked with <a href="https://octave.org/">GNU Octave</a> 11.3, the free, open-source program that runs MATLAB-style code. Its points match this page. Not yet run in MATLAB itself.</p></details>
+</aside>
+
+<script>
+(function() {
+  'use strict';
+  var TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, sqrt = Math.sqrt, abs = Math.abs;
+  var $ = function(id) { return document.getElementById(id); };
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function f2(x) { return x.toFixed(2).replace(/^-(0\.00)$/, '$1'); }
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function memo(fn) { var k, v; return function(x) { if (k !== x) { v = fn(x); k = x; } return v; }; }
+
+  var TEAL = [0.35, 0.95, 0.82], GOLD = [1, 0.76, 0.32], RUST = [1, 0.38, 0.22],
+      BLUE = [0.35, 0.62, 1], WHITE = [0.9, 1, 0.97];
+
+  // ---------- Physics helpers ----------
+
+  // Bound orbit around a Schwarzschild mass: u'' = M/L^2 + 3Mu^2 - u, with u = 1/r.
+  var orbit = memo(function(rs) {
+    var M = rs / 2, r1 = Math.max(0.9, 3.2 * rs), r2 = 2.25;
+    var p = 2 * r1 * r2 / (r1 + r2), e = (r2 - r1) / (r2 + r1);
+    var k = (1 - M * (3 + e * e) / p) / p;
+    var acc = function(u) { return k + 3 * M * u * u - u; };
+    var u = 1 / r1, w = 0, h = 0.03, t = 0, pts = [], shift = null;
+    for (var i = 0; i < 1500; i++) {
+      pts.push([1 / u, i * h, t]);
+      var a1 = acc(u), a2 = acc(u + h / 2 * w), a3 = acc(u + h / 2 * w + h * h / 4 * a1), a4 = acc(u + h * w + h * h / 2 * a2);
+      var un = u + h * w + h * h / 6 * (a1 + a2 + a3), wn = w + h / 6 * (a1 + 2 * a2 + 2 * a3 + a4);
+      if (shift === null && i > 5 && w > 0 && wn <= 0) shift = (i + w / (w - wn)) * h - TAU;
+      t += h / (u * u);
+      u = un; w = wn;
+    }
+    return { pts: pts, shift: shift };
+  });
+
+  // Equatorial fall into a Kerr hole from rest far away, zero angular momentum (E = 1, L = 0).
+  var KM = 0.6;
+  var plunge = memo(function(q) {
+    var a = q * KM, rh = KM + sqrt(KM * KM - a * a), n = 220, pts = [], phi = 0, t = 0, r = 3, s0 = 0.1;
+    for (var i = 0; i <= n; i++) {
+      pts.push([r, phi, t]);
+      var s = 1 - (1 - s0) * (i + 1) / n, rn = rh + (3 - rh) * s * s, m = (r + rn) / 2;
+      var root = sqrt(2 * KM * m * (m * m + a * a)), delta = m * m - 2 * KM * m + a * a;
+      phi += 2 * KM * a * m / (delta * root) * (r - rn);
+      t += m * m / root * (r - rn);
+      r = rn;
+    }
+    return { pts: pts, wind: pts[n][1] };
+  });
+
+  // Rotate a 4D point in the x-w and z-w planes, then project it to 3D.
+  var q3 = [0, 0, 0, 0];
+  function project4(x, y, z, w, A, B, d) {
+    var x1 = x * cos(A) - w * sin(A), w1 = x * sin(A) + w * cos(A);
+    var z1 = z * cos(B) - w1 * sin(B), w2 = z * sin(B) + w1 * cos(B);
+    var k = d / (d - w2);
+    q3[0] = x1 * k; q3[1] = y * k; q3[2] = z1 * k; q3[3] = w2;
+    return q3;
+  }
+
+  function flrwRadius(k, chi) {
+    if (abs(k) < 1e-4) return chi;
+    var q = sqrt(abs(k));
+    return k > 0 ? sin(q * chi) / q : Math.sinh(q * chi) / q;
+  }
+  function flrwHeight(k, chi) {
+    if (abs(k) < 1e-6) return 0;
+    var q = sqrt(abs(k));
+    return k > 0 ? -(1 - cos(q * chi)) / q : (Math.cosh(q * chi) - 1) / q;
+  }
+  var CHI = 1.45, galaxies = [];
+  for (var gi = 0; gi < 22; gi++) galaxies.push([CHI * sqrt((gi + 0.6) / 22.5), gi * 2.39996, gi % 4]);
+
+  function advance(pts, t) {           // index of the path sample at looping time t
+    var end = pts[pts.length - 1][2], x = t % end, lo = 0, hi = pts.length - 1;
+    while (hi - lo > 1) { var m = (lo + hi) >> 1; if (pts[m][2] < x) lo = m; else hi = m; }
+    return lo;
+  }
+
+  // ---------- The eight shapes ----------
+  // surf(u, v, p, o): u, v in 0..1, writes x, y, z and a 0..1 color value into o.
+
+  var ANG = { min: 0, max: 360, step: 1 };
+  var deg = function(x) { return Math.round(x) + '\u00b0'; };
+  var MESH = '[u,v] = meshgrid(linspace(0,2*pi,80), linspace(0,1,80));\n';
+
+  var S = [
+    { id: 'minkowski', nav: 'Minkowski', name: 'Flat spacetime', who: 'Hermann Minkowski, 1908',
+      eq: 'ds<sup>2</sup> = \u2212c<sup>2</sup>dt<sup>2</sup> + dx<sup>2</sup> + dy<sup>2</sup> + dz<sup>2</sup>',
+      pal: [[1, 0.93, 0.6], [1, 0.6, 0.2], [0.75, 0.2, 0.12]], op: 0.5,
+      params: [{ k: 'b', label: 'Observer speed', min: -0.9, max: 0.9, step: 0.01, def: 0.35, fmt: function(x) { return f2(x) + ' c'; } }],
+      surf: function(u, v, p, o) {
+        var t = 1.6 * (2 * v - 1), r = abs(t);
+        o[0] = r * cos(u * TAU); o[1] = r * sin(u * TAU); o[2] = t; o[3] = abs(2 * v - 1);
+      },
+      over: function(p, t, line, ball) {
+        var b = p.b, g = 1 / sqrt(1 - b * b), i, w = 1.8;
+        for (i = -6; i <= 6; i++) {
+          var s = i / 6 * w, q = i === 0 ? 0.8 : 0.32;
+          line([[s, -w, b * s], [s, w, b * s]], BLUE, q, 1.4);
+          line([[-w, s, -b * w], [w, s, b * w]], BLUE, q, 1.4);
+        }
+        line([[-1.75 * b, 0, -1.75], [1.75 * b, 0, 1.75]], WHITE, 1, 3);
+        for (i = -4; i <= 4; i++) {
+          var T = i * 0.4 * g;
+          if (abs(T) < 1.7) ball(b * T, 0, T, 0.05, WHITE);
+        }
+      },
+      read: function(p) {
+        var g = 1 / sqrt(1 - p.b * p.b);
+        return [['Time dilation \u03b3', f2(g)], ['1 s on their clock', f2(g) + ' s on ours'], ['Their 1 m ruler', f2(1 / g) + ' m to us']];
+      },
+      see: 'Time runs upward and light travels along the cone. The white line is an observer, with a bead at each tick of their clock. The blue sheet is everything they call \u201cnow\u201d.',
+      truth: 'Raise the speed and the observer leans toward the cone while their \u201cnow\u201d tilts up to meet it. The cone never moves, because everyone measures the same speed of light. One space dimension is left out.',
+      mat: function() { return MESH + 't = 1.6*(2*v - 1);\nsurf(abs(t).*cos(u), abs(t).*sin(u), t)\naxis equal'; } },
+
+    { id: 'schwarzschild', nav: 'Schwarzschild', name: 'A black hole', who: 'Karl Schwarzschild, 1916',
+      eq: 'ds<sup>2</sup> = \u2212(1 \u2212 r<sub>s</sub>/r) c<sup>2</sup>dt<sup>2</sup> + dr<sup>2</sup>/(1 \u2212 r<sub>s</sub>/r) + r<sup>2</sup>d\u03a9<sup>2</sup>',
+      pal: [[1, 0.25, 0.1], [1, 0.72, 0.25], [0.1, 0.62, 0.58]], op: 0.84,
+      params: [{ k: 'rs', label: 'Mass (as horizon radius)', min: 0.05, max: 0.5, step: 0.005, def: 0.3, fmt: f2 }],
+      surf: function(u, v, p, o) {
+        var rs = p.rs, r = rs + (2.4 - rs) * v * v, h = 2 * sqrt(rs * (2.4 - rs));
+        o[0] = r * cos(u * TAU); o[1] = r * sin(u * TAU); o[2] = h * v - h * 0.6; o[3] = v;
+      },
+      over: function(p, t, line, ball) {
+        var rs = p.rs, off = 1.2 * sqrt(rs * (2.4 - rs)), pts = orbit(rs).pts, n = pts.length;
+        var at = function(q) { return [q[0] * cos(q[1]), q[0] * sin(q[1]), 2 * sqrt(rs * (q[0] - rs)) - off + 0.012]; };
+        var all = pts.map(at), i = advance(pts, t * 9), ring = [];
+        line(all, GOLD, 0.3, 1.3);
+        line(all.slice(Math.max(0, i - 90), i + 1), WHITE, 0.95, 3, true);
+        ball(all[i][0], all[i][1], all[i][2] + 0.05, 0.07 * clamp(Math.min(i, n - i) / 20, 0, 1), WHITE);
+        for (var j = 0; j <= 72; j++) ring.push([rs * cos(j / 72 * TAU), rs * sin(j / 72 * TAU), -off]);
+        line(ring, RUST, 1, 3.5);
+      },
+      read: function(p) {
+        return [['Event horizon', f2(p.rs)], ['Light can orbit at', f2(1.5 * p.rs)], ['Last stable orbit', f2(3 * p.rs)],
+                ['Orbit turns each lap', '+' + (orbit(p.rs).shift * 360 / TAU).toFixed(1) + '\u00b0']];
+      },
+      see: 'The funnel is space itself, sliced through the middle at one instant. It is steepest at the red ring, the event horizon. The bright bead is a planet, following Einstein\u2019s equation of motion.',
+      truth: 'Newton\u2019s orbit would be a closed ellipse. This one swings past its starting point every lap and draws a rosette. Mercury does the same by a tiny amount, which Einstein explained in 1915. Depth here means stretched distance, not a hole things roll into.',
+      mat: function(p) { return MESH + 'rs = ' + f2(p.rs) + ';\nr = rs + (2.4 - rs)*v.^2;\nsurf(r.*cos(u), r.*sin(u), 2*sqrt(rs*(r - rs)))\naxis equal'; } },
+
+    { id: 'kerr', nav: 'Kerr', name: 'A spinning black hole', who: 'Roy Kerr, 1963',
+      eq: 'r<sub>\u00b1</sub> = M \u00b1 \u221a(M<sup>2</sup> \u2212 a<sup>2</sup>)<br>r<sub>ergo</sub> = M + \u221a(M<sup>2</sup> \u2212 a<sup>2</sup>cos<sup>2</sup>\u03b8)',
+      pal: [[1, 0.8, 0.3], [1, 0.45, 0.15], [0.7, 0.12, 0.12]], op: 0.2,
+      params: [{ k: 'a', label: 'Spin a / M', min: 0, max: 0.998, step: 0.002, def: 0.9, fmt: function(x) { return x.toFixed(3); } }],
+      surf: function(u, v, p, o) {
+        var th = v * Math.PI, c = p.a * cos(th), r = KM * (1 + sqrt(1 - c * c));
+        o[0] = r * sin(th) * cos(u * TAU); o[1] = r * sin(th) * sin(u * TAU); o[2] = r * cos(th); o[3] = abs(cos(th));
+      },
+      over: function(p, t, line, ball) {
+        var rh = KM * (1 + sqrt(1 - p.a * p.a)), pts = plunge(p.a).pts, cols = [TEAL, BLUE, RUST];
+        ball(0, 0, 0, rh * 0.99, [0.9, 0.42, 0.15], true);
+        line([[0, 0, -2], [0, 0, 2]], WHITE, 0.8, 2);
+        for (var j = 0; j < 9; j++) {
+          var ph = j / 9 * TAU, col = cols[j % 3];
+          var path = pts.map(function(q) { return [q[0] * cos(q[1] + ph), q[0] * sin(q[1] + ph), 0]; });
+          line(path, col, 0.6, 2);
+          var i = advance(pts, t * 0.9 + (j * 4 % 9) * 0.31), q = path[i];
+          ball(q[0], q[1], 0, 0.05 * clamp(i / 12, 0, 1), col);
+        }
+      },
+      read: function(p) {
+        var h = 1 + sqrt(1 - p.a * p.a), i = 1 - sqrt((1 - p.a * p.a));
+        return [['Outer horizon', f2(h) + ' M'], ['Inner horizon', f2(i) + ' M'], ['Ergosphere at equator', '2.00 M'],
+                ['Swirl drawn', f2(plunge(p.a).wind / TAU) + ' turns']];
+      },
+      see: 'The black ball is the horizon. The amber shell around it is the ergosphere, where nothing can stand still. Each colored path is something dropped straight in, with no sideways push at all.',
+      truth: 'At zero spin the paths are straight lines. Add spin and the hole drags space around with it, bending every path the same way. The radii are plotted as plain distances, so this is a map of coordinates and not the true shape of the surfaces.',
+      mat: function(p) { return MESH + 'M = 0.6; a = ' + p.a.toFixed(3) + '*M; th = pi*v;\nr = M + sqrt(M^2 - (a*cos(th)).^2);\nsurf(r.*sin(th).*cos(u), r.*sin(th).*sin(u), r.*cos(th))\naxis equal'; } },
+
+    { id: 'flrw', nav: 'FLRW', name: 'An expanding universe', who: 'Friedmann, Lema\u00eetre, Robertson and Walker, from 1922',
+      eq: 'ds<sup>2</sup> = \u2212c<sup>2</sup>dt<sup>2</sup> + a(t)<sup>2</sup>[dr<sup>2</sup>/(1 \u2212 kr<sup>2</sup>) + r<sup>2</sup>d\u03a9<sup>2</sup>]',
+      pal: [[0.25, 0.3, 0.95], [0.12, 0.72, 0.7], [1, 0.8, 0.35]], op: 0.62, sweep: 'a',
+      params: [{ k: 'a', label: 'Scale of the universe a', min: 0.3, max: 1.3, step: 0.01, def: 0.95, fmt: f2 },
+               { k: 'k', label: 'Curvature k', min: -1, max: 1, step: 0.01, def: -0.6, fmt: f2 }],
+      mid: function(p) { return flrwHeight(p.k, CHI) * 0.5; },
+      surf: function(u, v, p, o) {
+        var r = p.a * flrwRadius(p.k, v * CHI);
+        o[0] = r * cos(u * TAU); o[1] = r * sin(u * TAU); o[2] = p.a * (flrwHeight(p.k, v * CHI) - this.mid(p)); o[3] = v;
+      },
+      over: function(p, t, line, ball) {
+        var m = this.mid(p), cols = [GOLD, TEAL, RUST, BLUE];
+        galaxies.forEach(function(g) {
+          var r = p.a * flrwRadius(p.k, g[0]);
+          ball(r * cos(g[1]), r * sin(g[1]), p.a * (flrwHeight(p.k, g[0]) - m), 0.062, cols[g[2]]);
+        });
+      },
+      read: function(p) {
+        var c = abs(p.k) < 0.005 ? 'flat' : p.k > 0 ? 'closed' : 'open';
+        return [['Space is', c], ['Curvature k / a\u00b2', f2(p.k / (p.a * p.a))], ['Compared with today', p.a < 0.995 ? 'smaller, redshift ' + f2(1 / p.a - 1) : p.a > 1.005 ? 'larger, the future' : 'the same']];
+      },
+      see: 'Each ball is a galaxy. They hold their places on the grid while the grid itself grows, so every galaxy sees all the others moving away.',
+      truth: 'Below zero the sheet opens into a bowl, at zero it is flat, and above zero it closes toward a sphere. The bowl is one sheet of a hyperboloid. Its constant negative curvature is exact only when height is measured like time, so by eye it looks curved the wrong way.',
+      mat: function(p) {
+        var q = sqrt(abs(p.k)), h = 'a = ' + f2(p.a) + '; k = ' + f2(p.k) + '; x = 1.45*v;\n';
+        var body = abs(p.k) < 0.005 ? 'r = x; z = 0*x;' : p.k > 0 ? 'q = sqrt(k); r = sin(q*x)/q; z = (cos(q*x) - 1)/q;' : 'q = sqrt(-k); r = sinh(q*x)/q; z = (cosh(q*x) - 1)/q;';
+        return MESH + h + body + '\nsurf(a*r.*cos(u), a*r.*sin(u), a*z)\naxis equal'; } },
+
+    { id: 'desitter', nav: 'de Sitter', name: 'Pure dark energy', who: 'Willem de Sitter, 1917',
+      eq: 'R<sub>\u03bc\u03bd</sub> = \u039b g<sub>\u03bc\u03bd</sub>, \u039b &gt; 0<br>\u2212T<sup>2</sup> + X<sup>2</sup> + Y<sup>2</sup> = 3/\u039b',
+      pal: [[0.08, 0.6, 0.55], [0.85, 0.65, 0.2], [1, 0.36, 0.22]], op: 0.7,
+      params: [{ k: 'l', label: 'Dark energy \u039b', min: 1.2, max: 14, step: 0.1, def: 5, fmt: function(x) { return x.toFixed(1); } }],
+      surf: function(u, v, p, o) {
+        var T = 1.5 * (2 * v - 1), r = sqrt(3 / p.l + T * T);
+        o[0] = r * cos(u * TAU); o[1] = r * sin(u * TAU); o[2] = T; o[3] = v;
+      },
+      over: function(p, t, line, ball) {
+        var L = sqrt(3 / p.l), ring = [], j;
+        for (j = 0; j <= 72; j++) ring.push([L * cos(j / 72 * TAU), L * sin(j / 72 * TAU), 0]);
+        line(ring, WHITE, 0.9, 3);
+        for (j = 0; j < 8; j++) {
+          var a = j / 8 * TAU, c = cos(a), s = sin(a), h = 1.5, T = ((t * 0.4 + 0.5) % 1) * 3 - 1.5;
+          line([[L * c + h * s, L * s - h * c, -h], [L * c - h * s, L * s + h * c, h]], GOLD, 0.6, 1.7);
+          line([[L * c - h * s, L * s + h * c, -h], [L * c + h * s, L * s - h * c, h]], TEAL, 0.6, 1.7);
+          ball(L * c - T * s, L * s + T * c, T, 0.04, GOLD);
+          ball(L * c + T * s, L * s - T * c, T, 0.04, TEAL);
+        }
+      },
+      read: function(p) { var L = sqrt(3 / p.l); return [['Radius at the waist', f2(L)], ['Cosmic horizon distance', f2(L)], ['Expansion rate H', f2(1 / L)]]; },
+      see: 'Time runs upward and each horizontal circle is all of space at one moment. It shrinks to the white ring, then grows faster and faster, with nothing in it but dark energy.',
+      truth: 'The gold and teal lines are light rays. They are perfectly straight, yet they lie entirely on the curved surface. More dark energy gives a tighter waist and faster growth. Two space dimensions are left out.',
+      mat: function(p) { return MESH + 'Lambda = ' + p.l.toFixed(1) + '; T = 1.5*(2*v - 1);\nr = sqrt(3/Lambda + T.^2);\nsurf(r.*cos(u), r.*sin(u), T)\naxis equal'; } },
+
+    { id: 'ads', nav: 'Anti-de Sitter', name: 'Negative curvature', who: 'The mirror image of de Sitter\u2019s universe',
+      eq: 'R<sub>\u03bc\u03bd</sub> = \u039b g<sub>\u03bc\u03bd</sub>, \u039b &lt; 0<br>z = \u00bd\u221a(|\u039b|/3) (x<sup>2</sup> \u2212 y<sup>2</sup>)',
+      pal: [[0.16, 0.25, 0.75], [0.08, 0.62, 0.72], [0.6, 0.98, 0.9]], op: 0.84,
+      params: [{ k: 'l', label: 'Vacuum energy \u039b', min: -4, max: -0.05, step: 0.05, def: -2, fmt: f2 }],
+      surf: function(u, v, p, o) {
+        var r = 1.75 * v, c = cos(2 * u * TAU);
+        o[0] = r * cos(u * TAU); o[1] = r * sin(u * TAU); o[2] = 0.5 * sqrt(-p.l / 3) * r * r * c; o[3] = 0.5 + 0.5 * v * v * c;
+      },
+      over: function(p, t, line) {
+        var k = 0.5 * sqrt(-p.l / 3), a = [], b = [], rim = [], j;
+        for (j = -30; j <= 30; j++) { var s = j / 30 * 1.75; a.push([s, 0, k * s * s]); b.push([0, s, -k * s * s]); }
+        for (j = 0; j <= 120; j++) { var h = j / 120 * TAU; rim.push([1.75 * cos(h), 1.75 * sin(h), k * 3.0625 * cos(2 * h)]); }
+        line(a, GOLD, 0.95, 2.6); line(b, RUST, 0.95, 2.6); line(rim, GOLD, 0.9, 3);
+      },
+      read: function(p) { return [['AdS radius \u221a(3/|\u039b|)', f2(sqrt(-3 / p.l))], ['Curvature at the center', f2(p.l / 3)], ['Triangle angles add to', 'under 180\u00b0']]; },
+      see: 'At the center this saddle curves up along gold and down along red. Surfaces like this have more room near the edge than flat paper does, and parallel paths spread apart.',
+      truth: 'This is a picture of negative curvature, not the full spacetime. The saddle has the same curvature as a slice of anti-de Sitter space at its center, and flattens out further away. Physicists use the real thing in holography, where a universe is described entirely by its boundary.',
+      mat: function(p) { return MESH + 'Lambda = ' + f2(p.l) + '; r = 1.75*v;\nx = r.*cos(u); y = r.*sin(u);\nsurf(x, y, 0.5*sqrt(-Lambda/3)*(x.^2 - y.^2))\naxis equal'; } },
+
+    { id: 'tesseract', nav: 'Tesseract', name: 'A four-dimensional cube', who: 'With a flat torus nested inside',
+      eq: '(\u00b11, \u00b11, \u00b11, \u00b11)<br>x<sup>2</sup> + y<sup>2</sup> = z<sup>2</sup> + w<sup>2</sup> = 1',
+      pal: [[0.2, 0.3, 0.95], [0.1, 0.8, 0.72], [1, 0.75, 0.3]], op: 0.34, four: true,
+      params: [Object.assign({ k: 'A', label: 'Turn through x\u2013w', def: 30, fmt: deg }, ANG), Object.assign({ k: 'B', label: 'Turn through z\u2013w', def: 20, fmt: deg }, ANG)],
+      surf: function(u, v, p, o) {
+        var q = project4(0.72 * cos(u * TAU), 0.72 * sin(u * TAU), 0.72 * cos(v * TAU), 0.72 * sin(v * TAU), p.A * TAU / 360, p.B * TAU / 360, 2.7);
+        o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; o[3] = clamp(0.5 + q[3] / 2.04, 0, 1);
+      },
+      over: function(p, t, line, ball) {
+        var V = [], i, b;
+        for (i = 0; i < 16; i++) {
+          var c = [0, 1, 2, 3].map(function(n) { return (i >> n & 1) ? 0.72 : -0.72; });
+          V.push(project4(c[0], c[1], c[2], c[3], p.A * TAU / 360, p.B * TAU / 360, 2.7).slice());
+        }
+        for (i = 0; i < 16; i++) {
+          ball(V[i][0], V[i][1], V[i][2], 0.045 * 2.7 / (2.7 - V[i][3]), V[i][3] > 0 ? GOLD : BLUE);
+          for (b = 0; b < 4; b++) if (!(i >> b & 1)) line([V[i], V[i | 1 << b]], b === 3 ? GOLD : TEAL, 0.9, 2.4);
+        }
+      },
+      read: function() { return [['Corners', '16'], ['Edges', '32'], ['Square faces', '24'], ['Cubes', '8']]; },
+      see: 'Drag two cubes apart through a fourth direction, w, and join their corners. The gold edges are the ones pointing along w. All 32 edges are the same length; the smaller ones are only further away.',
+      truth: 'As it turns, it seems to pass through itself and swap inside for outside. That is just perspective, one dimension up. The surface inside is a torus that has no curvature at all, which is possible only with a fourth dimension to work in.',
+      mat: function(p) { return 'A = deg2rad(' + Math.round(p.A) + '); B = deg2rad(' + Math.round(p.B) + ');\nV = 0.72*(2*(dec2bin(0:15) - \'0\') - 1);\nx = V(:,4)*cos(A) - V(:,1)*sin(A); w = V(:,4)*sin(A) + V(:,1)*cos(A);\nz = V(:,2)*cos(B) - w*sin(B);     w = V(:,2)*sin(B) + w*cos(B);\nP = [x, V(:,3), z] .* (2.7./(2.7 - w)); hold on\nfor i = 1:16, for j = i+1:16\n  if sum(V(i,:) ~= V(j,:)) == 1, plot3(P([i j],1), P([i j],2), P([i j],3)), end\nend, end\naxis equal; view(3)'; } },
+
+    { id: 'klein', nav: 'Klein bottle', name: 'A bottle with no inside', who: 'Felix Klein, 1882',
+      eq: 'x = (R + r cos v) cos u<br>y = (R + r cos v) sin u<br>z = r sin v cos(u/2)<br>w = r sin v sin(u/2)',
+      pal: [[0.45, 0.2, 0.95], [0.1, 0.75, 0.78], [1, 0.72, 0.32]], op: 0.55, four: true,
+      params: [Object.assign({ k: 'A', label: 'Turn through x\u2013w', def: 40, fmt: deg }, ANG), Object.assign({ k: 'B', label: 'Turn through z\u2013w', def: 25, fmt: deg }, ANG)],
+      surf: function(u, v, p, o) {
+        var U = u * TAU, W = v * TAU, r = 0.6, R = 1.1 + r * cos(W);
+        var q = project4(R * cos(U), R * sin(U), r * sin(W) * cos(U / 2), r * sin(W) * sin(U / 2), p.A * TAU / 360, p.B * TAU / 360, 4.2);
+        o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; o[3] = clamp(0.5 + q[3] / 3.4, 0, 1);
+      },
+      over: function() {},
+      read: function() { return [['Sides', '1'], ['Edges', '0'], ['Inside', 'none'], ['Dimensions it needs', '4']]; },
+      see: 'A tube that joins back onto itself flipped over. An ant walking on it could reach both faces of any spot without ever crossing an edge. Color shows the fourth coordinate.',
+      truth: 'Where the surface appears to cut through itself, look at the colors: the two sheets are at different depths in w. In four dimensions they never touch.',
+      mat: function(p) { return MESH + 'v = 2*pi*v; A = deg2rad(' + Math.round(p.A) + '); B = deg2rad(' + Math.round(p.B) + ');\nx = (1.1 + 0.6*cos(v)).*cos(u); y = (1.1 + 0.6*cos(v)).*sin(u);\nz = 0.6*sin(v).*cos(u/2);       w = 0.6*sin(v).*sin(u/2);\nx1 = x*cos(A) - w*sin(A); w1 = x*sin(A) + w*cos(A);\nz1 = z*cos(B) - w1*sin(B); w2 = z*sin(B) + w1*cos(B);\nk = 4.2./(4.2 - w2);\nsurf(x1.*k, y.*k, z1.*k, w2)\naxis equal'; } }
+  ];
+  S.forEach(function(s) {
+    s.p = {}; s.fade = 0; s.on = !!s.four && !calm;
+    s.params.forEach(function(q) { s.p[q.k] = q.def; });
+  });
+
+  // ---------- WebGL ----------
+  var canvas = $('c'), gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  function fail(msg) { $('fail').style.display = 'grid'; $('fail').textContent = msg; }
+  if (!gl) { fail('This piece needs WebGL 2, which this browser has turned off or does not support. A current version of Chrome, Edge, Firefox or Safari should show it.'); return; }
+  canvas.addEventListener('webglcontextlost', function() { fail('The graphics driver reset. Reload the page to continue.'); });
+
+  function program(vs, fs) {
+    var p = gl.createProgram();
+    [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function(x) {
+      var s = gl.createShader(x[0]);
+      gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + x[1]);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (var i = 0; i < n; i++) { var q = gl.getActiveUniform(p, i).name; u[q.replace('[0]', '')] = gl.getUniformLocation(p, q); }
+    return { p: p, u: u };
+  }
+
+  var surfP = program(
+    'layout(location=0) in vec4 a; layout(location=1) in vec3 n; layout(location=2) in vec2 uv;' +
+    'uniform mat4 M; out vec3 P, N; out vec2 T; out float C;' +
+    'void main(){ P=a.xyz; N=n; T=uv; C=a.w; gl_Position=M*vec4(P,1.); }',
+    'in vec3 P, N; in vec2 T; in float C; uniform vec3 E, K[3]; uniform float op, ghost; out vec4 o;' +
+    'float grid(float x){ float w=fwidth(x); float d=abs(fract(x-.5)-.5)/w; return (1.-min(d/1.25,1.))*(1.-smoothstep(.2,.55,w)); }' +
+    'void main(){' +
+    ' vec3 V=normalize(E-P), n=normalize(N+vec3(1e-7)); if(dot(n,V)<0.) n=-n;' +
+    ' vec3 c=C<.5?mix(K[0],K[1],C*2.):mix(K[1],K[2],C*2.-1.);' +
+    ' vec3 L=normalize(vec3(.5,-.7,1.1)), F=normalize(vec3(-.9,.5,.1));' +
+    ' float d=.16+.62*max(dot(n,L),0.)+.24*max(dot(n,F),0.);' +
+    ' float s=pow(max(dot(n,normalize(L+V)),0.),42.)*.45, r=pow(1.-max(dot(n,V),0.),3.);' +
+    ' float g=max(grid(T.x*24.),grid(T.y*16.));' +
+    ' if(ghost>.5){ o=vec4(c*(g*.3+r*.12+.03),0.); return; }' +
+    ' o=vec4(c*d*op+vec3(s)*op+c*r*.45+mix(c,vec3(1.),.35)*g*.42, op); }');
+
+  var lineP = program(
+    'layout(location=0) in vec2 q; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec4 col; layout(location=4) in float w;' +
+    'uniform mat4 M; uniform vec2 R; uniform float px; out vec4 C; out float s;' +
+    'void main(){ vec4 A=M*vec4(a,1.), B=M*vec4(b,1.); float n=.1;' +
+    ' if(A.w<n&&B.w<n){ gl_Position=vec4(2.,2.,2.,1.); return; }' +
+    ' if(A.w<n) A=mix(A,B,(n-A.w)/(B.w-A.w)); else if(B.w<n) B=mix(B,A,(n-B.w)/(A.w-B.w));' +
+    ' vec2 d=(B.xy/B.w-A.xy/A.w)*R; float l=length(d); d=l>1e-5?d/l:vec2(1.,0.);' +
+    ' vec4 p=q.x<.5?A:B; float W=(w+1.5)*px;' +
+    ' p.xy+=vec2(-d.y,d.x)*q.y*W/R*p.w; C=col; s=q.y; gl_Position=p; }',
+    'in vec4 C; in float s; out vec4 o; void main(){ float f=1.-abs(s); f=smoothstep(0.,.75,f); o=vec4(C.rgb,1.)*C.a*f; }');
+
+  var ballP = program(
+    'layout(location=0) in vec3 a; uniform mat4 M; uniform vec4 B; out vec3 P, N; void main(){ N=a; P=a*B.w+B.xyz; gl_Position=M*vec4(P,1.); }',
+    'in vec3 P, N; uniform vec3 E, col; uniform float dark; out vec4 o; void main(){ vec3 n=normalize(N), V=normalize(E-P);' +
+    ' float r=pow(1.-max(dot(n,V),0.),3.5), d=.35+.65*max(dot(n,normalize(vec3(.5,-.7,1.1))),0.);' +
+    ' o=vec4(dark>.5?col*r*.9:col*d+vec3(r*.25),1.); }');
+
+  function buf(target, data, use) { var b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, use || gl.STATIC_DRAW); return b; }
+  function attr(i, n, stride, off, div) {
+    gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, off * 4);
+    if (div) gl.vertexAttribDivisor(i, div);
+  }
+  function gridIndex(nu, nv) {
+    var a = new Uint32Array(nu * nv * 6), k = 0;
+    for (var j = 0; j < nv; j++) for (var i = 0; i < nu; i++) {
+      var q = j * (nu + 1) + i;
+      a[k++] = q; a[k++] = q + 1; a[k++] = q + nu + 1; a[k++] = q + 1; a[k++] = q + nu + 2; a[k++] = q + nu + 1;
+    }
+    return a;
+  }
+
+  var NU = 144, NV = 96, COUNT = (NU + 1) * (NV + 1);
+  var pos = new Float32Array(COUNT * 4), from = new Float32Array(COUNT * 4), nor = new Float32Array(COUNT * 3), uvs = new Float32Array(COUNT * 2);
+  for (var j0 = 0, n0 = 0; j0 <= NV; j0++) for (var i0 = 0; i0 <= NU; i0++) { uvs[n0++] = i0 / NU; uvs[n0++] = j0 / NV; }
+  var surfV = gl.createVertexArray(); gl.bindVertexArray(surfV);
+  var posB = buf(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW); attr(0, 4, 0, 0);
+  var norB = buf(gl.ARRAY_BUFFER, nor, gl.DYNAMIC_DRAW); attr(1, 3, 0, 0);
+  buf(gl.ARRAY_BUFFER, uvs); attr(2, 2, 0, 0);
+  buf(gl.ELEMENT_ARRAY_BUFFER, gridIndex(NU, NV));
+
+  var ballV = gl.createVertexArray(), sph = [];
+  for (var bj = 0; bj <= 32; bj++) for (var bi = 0; bi <= 48; bi++) {
+    var bt = bj / 32 * Math.PI, bp = bi / 48 * TAU;
+    sph.push(sin(bt) * cos(bp), sin(bt) * sin(bp), cos(bt));
+  }
+  gl.bindVertexArray(ballV);
+  buf(gl.ARRAY_BUFFER, new Float32Array(sph)); attr(0, 3, 0, 0);
+  buf(gl.ELEMENT_ARRAY_BUFFER, gridIndex(48, 32));
+
+  var lineV = gl.createVertexArray(), segs = new Float32Array(11 * 6000), segN = 0;
+  gl.bindVertexArray(lineV);
+  buf(gl.ARRAY_BUFFER, new Float32Array([0, -1, 0, 1, 1, -1, 1, 1])); attr(0, 2, 0, 0);
+  var segB = buf(gl.ARRAY_BUFFER, segs, gl.DYNAMIC_DRAW);
+  attr(1, 3, 11, 0, 1); attr(2, 3, 11, 3, 1); attr(3, 4, 11, 6, 1); attr(4, 1, 11, 10, 1);
+  gl.bindVertexArray(null);
+
+  // ---------- State ----------
+  var cur = S[1], morph = 1, clock = 0, tmp = [0, 0, 0, 0];
+  var look = { pal: cur.pal.map(function(c) { return c.slice(); }), op: cur.op }, lookFrom = look;
+  var cam = { yaw: -0.9, pitch: 0.46, dist: 8.2 }, spin = !calm, touched = 0, balls = [], fadeNow = 1;
+
+  function ease(x) { return x * x * x * (x * (6 * x - 15) + 10); }
+  function mix(a, b, t) { return a + (b - a) * t; }
+
+  function addLine(pts, col, alpha, width, taper) {
+    for (var i = 1; i < pts.length && segN < 6000; i++) {
+      var a = pts[i - 1], b = pts[i];
+      segs.set([a[0], a[1], a[2], b[0], b[1], b[2], col[0], col[1], col[2], alpha * fadeNow * (taper ? i / pts.length : 1), width], segN * 11);
+      segN++;
+    }
+  }
+  function addBall(x, y, z, r, col, dark) { if (r * fadeNow > 0.001) balls.push([x, y, z, r * fadeNow, col, dark ? 1 : 0]); }
+
+  function buildSurface() {
+    var k = 0, e = ease(morph), i, j, c;
+    for (j = 0; j <= NV; j++) for (i = 0; i <= NU; i++, k += 4) {
+      cur.surf(i / NU, j / NV, cur.p, tmp);
+      for (c = 0; c < 4; c++) pos[k + c] = morph < 1 ? mix(from[k + c], tmp[c], e) : tmp[c];
+    }
+    var W = NU + 1;
+    for (j = 0; j <= NV; j++) for (i = 0; i <= NU; i++) {
+      var l = (j * W + Math.max(i - 1, 0)) * 4, r = (j * W + Math.min(i + 1, NU)) * 4;
+      var d = (Math.max(j - 1, 0) * W + i) * 4, t = (Math.min(j + 1, NV) * W + i) * 4, q = (j * W + i) * 3;
+      var ax = pos[r] - pos[l], ay = pos[r + 1] - pos[l + 1], az = pos[r + 2] - pos[l + 2];
+      var bx = pos[t] - pos[d], by = pos[t + 1] - pos[d + 1], bz = pos[t + 2] - pos[d + 2];
+      var x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, m = sqrt(x * x + y * y + z * z);
+      if (m > 1e-9) { nor[q] = x / m; nor[q + 1] = y / m; nor[q + 2] = z / m; }
+      else nor[q] = nor[q + 1] = nor[q + 2] = 0;
+    }
+    // Points where a whole ring collapses (cone tip, poles) borrow the neighboring ring's normal.
+    for (j = 0; j <= NV; j++) for (i = 0; i <= NU; i++) {
+      var a = (j * W + i) * 3;
+      if (nor[a] === 0 && nor[a + 1] === 0 && nor[a + 2] === 0) {
+        var b = ((j < NV ? j + 1 : j - 1) * W + i) * 3;
+        nor[a] = nor[b]; nor[a + 1] = nor[b + 1]; nor[a + 2] = nor[b + 2];
+      }
+    }
+  }
+
+  function matrix(asp, eye) {
+    var f = 1 / Math.tan(0.36), n = 0.1, z = 60, sy = sin(cam.yaw), cy = cos(cam.yaw), sp = sin(cam.pitch), cp = cos(cam.pitch);
+    var R = [-sy, cy, 0], B = [cp * cy, cp * sy, sp], U = [-sp * cy, -sp * sy, cp];
+    var D = cam.dist * Math.max(1, 1.12 / asp);
+    eye[0] = B[0] * D; eye[1] = B[1] * D; eye[2] = B[2] * D;
+    var a = (z + n) / (n - z), b = 2 * z * n / (n - z), m = new Float32Array(16);
+    for (var i = 0; i < 3; i++) { m[i * 4] = R[i] * f / asp; m[i * 4 + 1] = U[i] * f; m[i * 4 + 2] = B[i] * a; m[i * 4 + 3] = -B[i]; }
+    m[14] = -D * a + b; m[15] = D;
+    return m;
+  }
+
+  // ---------- Frame ----------
+  var last = performance.now(), sinceText = 0;
+  function draw() {
+    if (document.hidden) { last = performance.now(); return; }
+    var now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if (!calm || cur.on) clock += dt;
+    if (spin && now - touched > 2500) cam.yaw += dt * 0.12;
+    if (cur.on) sweepStep(dt);
+    if (morph < 1) morph = Math.min(1, morph + dt / 1.5);
+
+    var ratio = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+
+    buildSurface();
+    var e = ease(morph);
+    look = { op: mix(lookFrom.op, cur.op, e), pal: cur.pal.map(function(c, i) { return c.map(function(x, k) { return mix(lookFrom.pal[i][k], x, e); }); }) };
+
+    segN = 0; balls = [];
+    S.forEach(function(s) {
+      s.fade = clamp(s.fade + (s === cur && morph > 0.6 ? dt * 1.8 : s === cur ? 0 : -dt * 3), 0, 1);
+      if (s.fade > 0) { fadeNow = s.fade; s.over(s.p, clock, addLine, addBall); }
+    });
+
+    var eye = [0, 0, 0], M = matrix(w / h, eye);
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.colorMask(true, true, true, true);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+
+    gl.useProgram(ballP.p); gl.bindVertexArray(ballV);
+    gl.uniformMatrix4fv(ballP.u.M, false, M); gl.uniform3fv(ballP.u.E, eye);
+    balls.forEach(function(b) {
+      gl.uniform4f(ballP.u.B, b[0], b[1], b[2], b[3]); gl.uniform3fv(ballP.u.col, b[4]); gl.uniform1f(ballP.u.dark, b[5]);
+      gl.drawElements(gl.TRIANGLES, 48 * 32 * 6, gl.UNSIGNED_INT, 0);
+    });
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindBuffer(gl.ARRAY_BUFFER, segB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, segs.subarray(0, segN * 11));
+    function lines() {
+      gl.depthMask(false); gl.useProgram(lineP.p); gl.bindVertexArray(lineV);
+      gl.uniformMatrix4fv(lineP.u.M, false, M); gl.uniform2f(lineP.u.R, w, h); gl.uniform1f(lineP.u.px, ratio);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, segN);
+    }
+    if (segN) lines();                                   // seen through the surface
+
+    gl.useProgram(surfP.p); gl.bindVertexArray(surfV);
+    gl.bindBuffer(gl.ARRAY_BUFFER, posB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, norB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, nor);
+    gl.uniformMatrix4fv(surfP.u.M, false, M); gl.uniform3fv(surfP.u.E, eye);
+    gl.uniform3fv(surfP.u.K, [].concat.apply([], look.pal)); gl.uniform1f(surfP.u.op, look.op);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
+    var tris = NU * NV * 6;
+    gl.depthMask(false); gl.uniform1f(surfP.u.ghost, 1); gl.drawElements(gl.TRIANGLES, tris, gl.UNSIGNED_INT, 0);
+    gl.depthMask(true); gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, tris, gl.UNSIGNED_INT, 0);
+    gl.colorMask(true, true, true, true); gl.uniform1f(surfP.u.ghost, 0); gl.drawElements(gl.TRIANGLES, tris, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    if (segN) lines();                                   // in front of the surface
+
+    sinceText += dt;
+    if (cur.on && sinceText > 0.1) { sinceText = 0; syncText(); }
+  }
+
+  // ---------- Controls ----------
+  function sweepStep(dt) {
+    if (cur.four) { cur.p.A = (cur.p.A + dt * 22) % 360; cur.p.B = (cur.p.B + dt * 13) % 360; return; }
+    var key = cur.sweep || cur.params[0].k, q = cur.params.filter(function(x) { return x.k === key; })[0];
+    cur.phase += dt * 0.7;
+    cur.p[key] = (q.min + q.max) / 2 + (q.max - q.min) / 2 * sin(cur.phase);
+  }
+  function setSweep(on) {
+    cur.on = on;
+    if (on && !cur.four) {
+      var key = cur.sweep || cur.params[0].k, q = cur.params.filter(function(x) { return x.k === key; })[0];
+      cur.phase = Math.asin(clamp((cur.p[key] - (q.min + q.max) / 2) / ((q.max - q.min) / 2), -1, 1));
+    }
+    $('sweep').setAttribute('aria-pressed', on); $('sweep').textContent = on ? 'Stop' : 'Animate';
+  }
+  function syncText() {
+    cur.params.forEach(function(q) {
+      var i = $('p-' + q.k);
+      if (parseFloat(i.value) !== cur.p[q.k]) i.value = cur.p[q.k];
+      $('o-' + q.k).textContent = q.fmt(cur.p[q.k]);
+    });
+    $('read').innerHTML = cur.read(cur.p).map(function(r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+    $('mat').textContent = cur.mat(cur.p);
+  }
+  function saveHash() {
+    var h = '#' + cur.id + cur.params.map(function(q) { return '&' + q.k + '=' + (+cur.p[q.k].toFixed(3)); }).join('');
+    try { history.replaceState(null, '', h); } catch (err) { /* some browsers block this for local files */ }
+  }
+  function panel() {
+    $('name').textContent = cur.name; $('who').textContent = cur.who; $('eq').innerHTML = cur.eq;
+    $('see').textContent = cur.see; $('truth').textContent = cur.truth;
+    $('ctls').innerHTML = cur.params.map(function(q) {
+      return '<div class="ctl"><label for="p-' + q.k + '"><span>' + q.label + '</span><output id="o-' + q.k + '"></output></label>' +
+        '<input type="range" id="p-' + q.k + '" min="' + q.min + '" max="' + q.max + '" step="' + q.step + '"></div>';
+    }).join('');
+    cur.params.forEach(function(q) {
+      $('p-' + q.k).addEventListener('input', function() {
+        if (cur.on) setSweep(false);
+        cur.p[q.k] = parseFloat(this.value); syncText();
+      });
+      $('p-' + q.k).addEventListener('change', saveHash);
+    });
+    [].forEach.call($('nav').children, function(b, i) { b.setAttribute('aria-pressed', S[i] === cur); });
+    setSweep(cur.on); syncText();
+  }
+  function choose(s, instant) {
+    if (s === cur && !instant) return;
+    from.set(pos); lookFrom = look; cur = s; morph = instant ? 1 : 0;
+    if (instant) S.forEach(function(x) { x.fade = x === s ? 1 : 0; });
+    panel(); saveHash();
+  }
+  function readHash() {
+    var bits = decodeURIComponent(location.hash.slice(1)).split('&'), s = S.filter(function(x) { return x.id === bits[0]; })[0];
+    if (!s) return null;
+    bits.slice(1).forEach(function(b) {
+      var kv = b.split('='), q = s.params.filter(function(x) { return x.k === kv[0]; })[0], v = parseFloat(kv[1]);
+      if (q && isFinite(v)) { s.p[q.k] = clamp(v, q.min, q.max); s.on = false; }
+    });
+    return s;
+  }
+
+  S.forEach(function(s) {
+    var b = document.createElement('button');
+    b.textContent = s.nav; b.addEventListener('click', function() { choose(s); }); $('nav').appendChild(b);
+  });
+  $('sweep').addEventListener('click', function() { setSweep(!cur.on); syncText(); saveHash(); });
+  $('reset').addEventListener('click', function() {
+    cur.params.forEach(function(q) { cur.p[q.k] = q.def; });
+    cam.yaw = -0.9; cam.pitch = 0.46; cam.dist = 8.2; setSweep(!!cur.four && !calm); syncText(); saveHash();
+  });
+
+  var ptr = new Map(), gap = 0;
+  function zoom(k) { cam.dist = clamp(cam.dist * k, 4.2, 18); touched = performance.now(); }
+  function turn(x, y) { cam.yaw -= x; cam.pitch = clamp(cam.pitch + y, -1.5, 1.5); touched = performance.now(); }
+  function spread() { var a = Array.from(ptr.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  canvas.addEventListener('pointerdown', function(ev) {
+    canvas.setPointerCapture(ev.pointerId); ptr.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (ptr.size === 2) gap = spread();
+  });
+  canvas.addEventListener('pointermove', function(ev) {
+    var p = ptr.get(ev.pointerId); if (!p) return;
+    var dx = ev.clientX - p.x, dy = ev.clientY - p.y; p.x = ev.clientX; p.y = ev.clientY;
+    if (ptr.size === 1) turn(dx * 0.007, dy * 0.007);
+    else if (ptr.size === 2) { var g = spread(); if (g > 0 && gap > 0) zoom(gap / g); gap = g; }
+  });
+  ['pointerup', 'pointercancel'].forEach(function(n) { canvas.addEventListener(n, function(ev) { ptr.delete(ev.pointerId); if (ptr.size === 2) gap = spread(); }); });
+  canvas.addEventListener('wheel', function(ev) { ev.preventDefault(); zoom(Math.exp(clamp(ev.deltaY, -120, 120) * 0.0013)); }, { passive: false });
+  canvas.addEventListener('keydown', function(ev) {
+    var k = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[ev.key];
+    if (k) { turn(k[0], k[1]); ev.preventDefault(); }
+    else if (ev.key === '+' || ev.key === '=') zoom(0.9);
+    else if (ev.key === '-') zoom(1.1);
+  });
+  window.addEventListener('hashchange', function() { var s = readHash(); if (s) { if (s === cur) panel(); else choose(s); } });
+
+  choose(readHash() || cur, true);
+  // As in quantum-eye.html: setInterval is more reliable than requestAnimationFrame for local files on iOS Chrome
+  setInterval(draw, 1000 / 60);
+})();
+</script>
+</body>
+</html>

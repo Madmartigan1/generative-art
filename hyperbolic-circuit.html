@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Curved-Space Circuit</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #000; color: #b9d8d1; font: 14px/1.55 'Courier New', monospace;
+    display: grid; grid-template-columns: minmax(0, 1fr) 392px; overflow: hidden;
+  }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #c.hit { cursor: pointer; }
+  #c:focus-visible { outline: 1px solid #64dcc8; outline-offset: -3px; }
+  #hint { position: absolute; left: 24px; bottom: 20px; right: 24px; pointer-events: none; color: #93b8b0; }
+  #fail { position: absolute; inset: 0; display: none; place-content: center; padding: 32px; text-align: center; background: #000; }
+  aside { overflow-y: auto; padding: 24px 26px 40px; border-left: 1px solid rgba(0,200,160,0.18); background: #030807; }
+  a { color: #64dcc8; text-underline-offset: 3px; }
+  h1 { font-size: 25px; line-height: 1.2; color: #e2fff8; margin: 14px 0 6px; }
+  aside p { margin-bottom: 12px; }
+  .note { color: #93b8b0; }
+  button { font: inherit; color: inherit; background: none; cursor: pointer; padding: 8px 6px; border: 1px solid rgba(0,200,160,0.35); border-radius: 7px; }
+  button:hover { background: rgba(0,200,160,0.1); }
+  button[aria-pressed="true"] { background: rgba(0,200,160,0.2); color: #e2fff8; border-color: #64dcc8; }
+  button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #64dcc8; outline-offset: 2px; }
+  fieldset { border: 0; margin-top: 14px; min-width: 0; }
+  legend, .ctl label { color: #b9d8d1; margin-bottom: 5px; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; min-width: 0; }
+  .ctl { margin-top: 14px; }
+  .ctl label { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+  output { color: #e2fff8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; height: 28px; accent-color: #64dcc8; cursor: pointer; display: block; }
+  #scope { display: block; width: 100%; height: 132px; margin-top: 6px; border: 1px solid rgba(0,200,160,0.22); border-radius: 7px; background: #000; }
+  .scope { margin-top: 18px; }
+  .k1 { color: #ffc65c; } .k2 { color: #6fa4ff; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; margin: 16px 0; padding: 14px 0; border: solid rgba(0,200,160,0.18); border-width: 1px 0; }
+  dt { color: #93b8b0; }
+  dd { color: #e2fff8; text-align: right; font-variant-numeric: tabular-nums; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: #64dcc8; }
+  pre { margin: 10px 0; padding: 12px; max-height: 240px; overflow: auto; background: #000; border: 1px solid rgba(0,200,160,0.18); border-radius: 7px; font: 12.5px/1.5 'Courier New', monospace; }
+  details .note { margin-top: 10px; }
+  @media (max-width: 860px) {
+    body { display: block; overflow: auto; }
+    #stage { height: 56vh; height: 56svh; }
+    #hint { left: 16px; bottom: 10px; right: 16px; font-size: 13px; }
+    aside { border-left: 0; border-top: 1px solid rgba(0,200,160,0.18); padding: 18px 18px 40px; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="3D view of the circuit. Tap a node to send a pulse. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and press Enter to send a pulse from the last node."></canvas>
+  <p id="hint">Tap any node to send a pulse. Drag to turn.</p>
+  <div id="fail"></div>
+</div>
+<aside>
+  <a href="index.html">All pieces</a>
+  <h1>Curved-Space Circuit</h1>
+  <p id="intro"></p>
+
+  <fieldset><legend>Wires meeting at each node</legend>
+    <div class="row" id="kind"><button data-v="curved">7, curved</button><button data-v="flat">6, flat</button></div>
+  </fieldset>
+  <fieldset><legend>At the outer edge</legend>
+    <div class="row" id="edge"><button data-v="grounded">Ground</button><button data-v="open">Open</button><button data-v="absorbing">Absorb</button></div>
+  </fieldset>
+  <div class="ctl"><label for="size"><span>Circuit size</span><output id="o-size"></output></label><input type="range" id="size" min="0" max="2" step="1"></div>
+  <div class="ctl"><label for="res"><span>Wire resistance</span><output id="o-res"></output></label><input type="range" id="res" min="0" max="40" step="1"></div>
+  <div class="ctl"><label for="mode"><span>Ring it like a drum</span><output id="o-mode"></output></label><input type="range" id="mode" min="0" max="20" step="1"></div>
+  <div class="row" style="margin-top:10px"><button id="again">Send pulse</button><button id="clear">Clear</button></div>
+
+  <div class="scope">
+    <span class="k1">Gold node</span> and <span class="k2">blue node</span>, farthest from it
+    <canvas id="scope" role="img" aria-label="Voltage over the last 1.5 microseconds at the gold node and at the blue node farthest from it"></canvas>
+  </div>
+  <dl id="read"></dl>
+  <p>Every node is a capacitor to ground and every wire is an inductor. That is a wave equation built from parts: the page solves the circuit&rsquo;s own equations, and the height of the sheet is the voltage.</p>
+  <p class="note">The outer ring is infinitely far away. Triangles look smaller near it only because the map is squeezed, the way a world map distorts the poles. In the curved circuit, every triangle is really the same size.</p>
+  <p class="note">Inspired by <a href="https://arxiv.org/abs/2109.01148">Simulating hyperbolic space on a circuit board</a> (Lenggenhager and others, 2022), who built an 85-node version. Theirs has capacitors as the wires and inductors to ground. This one swaps them, so pulses travel like ordinary waves.</p>
+
+  <details><summary>Run it in PSpice <span class="note">(AI-generated code - tested in ngspice)</span></summary>
+    <pre id="net" tabindex="0"></pre>
+    <div class="row"><button data-copy="net">Copy</button><button data-save="net">Save .cir file</button></div>
+    <p class="note">Checked with <a href="https://ngspice.sourceforge.io/">ngspice</a> 47, a free, open-source circuit simulator. In five test circuits, every node matched this page to within 0.4% of the peak voltage. Not yet run in PSpice itself.</p>
+  </details>
+  <details><summary>Run it in MATLAB <span class="note">(AI-generated code - tested in GNU Octave)</span></summary>
+    <pre id="mat" tabindex="0"></pre>
+    <div class="row"><button data-copy="mat">Copy</button><button data-save="mat">Save .m file</button></div>
+    <p class="note">Checked with <a href="https://octave.org/">GNU Octave</a> 11.3, the free, open-source program that runs MATLAB-style code. In the same five circuits, every node matched to within 1% of the peak voltage. Not yet run in MATLAB itself.</p>
+  </details>
+</aside>
+
+<script>
+(function() {
+  'use strict';
+  var TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, sqrt = Math.sqrt, abs = Math.abs;
+  var $ = function(id) { return document.getElementById(id); };
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+
+  // Component values. Time inside the solver is measured in sqrt(LC) = 100 ns, current in volts across sqrt(L/C) = 100 ohm.
+  var L = 10e-6, C = 1e-9, Z = 100, T0 = 0.1;            // T0: one solver time unit, in microseconds
+  var DT = 0.01, SPEED = 1.3, SCALE = 2.35;
+
+  // ---------- Lattice ----------
+  // Curved: the {3,7} tiling of the hyperbolic plane, in the Poincare disk. Flat: the ordinary triangular lattice.
+  function shift(w, z) {                                   // move the disk so that 0 goes to z
+    var a = w[0] + z[0], b = w[1] + z[1], c = 1 + z[0] * w[0] + z[1] * w[1], d = z[0] * w[1] - z[1] * w[0], m = c * c + d * d;
+    return [(a * c + b * d) / m, (b * c - a * d) / m];
+  }
+  function build(kind, size) {
+    var g = { kind: kind, P: [], ring: [], E: [], F: [], q: kind === 'curved' ? 7 : 6 }, i, j, k, d, n;
+    if (kind === 'curved') {
+      var h = 2 * Math.acosh(cos(Math.PI / 3) / sin(Math.PI / 7)), r = Math.tanh(h / 2), rings = [2, 3, 4][size];
+      g.h = h; g.fit = 1;
+      g.dist = function(a, b) {
+        var x = a[0] - b[0], y = a[1] - b[1];
+        return Math.acosh(1 + 2 * (x * x + y * y) / ((1 - a[0] * a[0] - a[1] * a[1]) * (1 - b[0] * b[0] - b[1] * b[1])));
+      };
+      g.blend = function(pts, w) {                         // weighted point on the hyperboloid, back to the disk
+        var X = 0, Y = 0, T = 0;
+        pts.forEach(function(p, s) { var m = p[0] * p[0] + p[1] * p[1], f = w[s] / (1 - m); X += 2 * p[0] * f; Y += 2 * p[1] * f; T += (1 + m) * f; });
+        var N = sqrt(T * T - X * X - Y * Y); return [X / (N + T), Y / (N + T)];
+      };
+      g.P.push([0, 0]); g.ring.push(0); var from = [null];
+      for (i = 0; i < g.P.length; i++) {
+        if (g.ring[i] === rings) continue;
+        var z = g.P[i], th = 0;
+        if (from[i]) { var u = shift(from[i], [-z[0], -z[1]]); th = Math.atan2(u[1], u[0]); }
+        for (k = 0; k < 7; k++) {
+          var p = shift([r * cos(th + k * TAU / 7), r * sin(th + k * TAU / 7)], z);
+          if (!g.P.some(function(o) { return g.dist(o, p) < 0.2; })) { g.P.push(p); g.ring.push(g.ring[i] + 1); from.push(z); }
+        }
+      }
+    } else {
+      var R = [3, 5, 8][size], s = 0.93 / R, all = [];
+      g.h = 1; g.fit = s;
+      g.dist = function(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]) / s; };
+      g.blend = function(pts, w) { var x = 0, y = 0; pts.forEach(function(p, t) { x += p[0] * w[t]; y += p[1] * w[t]; }); return [x, y]; };
+      for (i = -R; i <= R; i++) for (j = -R; j <= R; j++) {
+        d = Math.max(abs(i), abs(j), abs(i + j));
+        if (d <= R) all.push([d, (i + j / 2) * s, j * sqrt(3) / 2 * s]);
+      }
+      all.sort(function(a, b) { return a[0] - b[0] || Math.atan2(a[2], a[1]) - Math.atan2(b[2], b[1]); });
+      all.forEach(function(a) { g.P.push([a[1], a[2]]); g.ring.push(a[0]); });
+    }
+    n = g.n = g.P.length; g.nb = g.P.map(function() { return []; });
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) if (g.dist(g.P[i], g.P[j]) < g.h * 1.05) { g.E.push([i, j]); g.nb[i].push(j); g.nb[j].push(i); }
+    g.E.forEach(function(e) { g.nb[e[0]].forEach(function(c) { if (c > e[1] && g.nb[e[1]].indexOf(c) >= 0) g.F.push([e[0], e[1], c]); }); });
+    g.miss = g.nb.map(function(a) { return g.q - a.length; });
+    skin(g);
+    return g;
+  }
+
+  // Smooth sheet through the node voltages: normalized Gaussian weights, corrected so it passes exactly through every node.
+  function weights(g, p) {
+    var s = 0.46 * g.h, out = [], sum = 0;
+    for (var i = 0; i < g.n; i++) { var d = g.dist(p, g.P[i]); if (d < 3.6 * s) { var w = Math.exp(-d * d / (2 * s * s)); out.push([i, w]); sum += w; } }
+    out.forEach(function(o) { o[1] /= sum; });
+    return out;
+  }
+  function invert(A, n) {
+    var M = A.map(function(r, i) { var x = new Float64Array(2 * n); x.set(r); x[n + i] = 1; return x; });
+    for (var c = 0; c < n; c++) {
+      var b = c; for (var i = c + 1; i < n; i++) if (abs(M[i][c]) > abs(M[b][c])) b = i;
+      var t = M[c]; M[c] = M[b]; M[b] = t; t = M[c]; var v = 1 / t[c];
+      for (var k = c; k < 2 * n; k++) t[k] *= v;
+      for (i = 0; i < n; i++) if (i !== c && M[i][c]) { var f = M[i][c], r = M[i]; for (k = c; k < 2 * n; k++) r[k] -= f * t[k]; }
+    }
+    return M.map(function(r) { return r.slice(n); });
+  }
+  function skin(g) {
+    var A = g.P.map(function(p) { var r = new Float64Array(g.n); weights(g, p).forEach(function(o) { r[o[0]] = o[1]; }); return r; });
+    g.inv = invert(A, g.n);
+    var m = g.n > 100 ? 6 : 9, map = new Map(), idx = [], pts = [];
+    function vert(p) {
+      var key = Math.round(p[0] * 1e5) + ',' + Math.round(p[1] * 1e5), k = map.get(key);
+      if (k === undefined) { k = pts.length; map.set(key, k); pts.push(p); }
+      return k;
+    }
+    g.F.forEach(function(f) {
+      var t = f.map(function(i) { return g.P[i]; }), id = [], i, j;
+      for (i = 0; i <= m; i++) { id.push([]); for (j = 0; j <= m - i; j++) id[i].push(vert(g.blend(t, [(m - i - j) / m, i / m, j / m]))); }
+      for (i = 0; i < m; i++) for (j = 0; j < m - i; j++) { idx.push(id[i][j], id[i + 1][j], id[i][j + 1]); if (j < m - i - 1) idx.push(id[i + 1][j], id[i + 1][j + 1], id[i][j + 1]); }
+    });
+    g.tri = new Uint32Array(idx); g.sheet = pack(g, pts);
+    var w = [], S = 6;
+    g.E.forEach(function(e) { for (var i = 0; i <= S; i++) w.push(g.blend([g.P[e[0]], g.P[e[1]]], [1 - i / S, i / S])); });
+    g.wire = pack(g, w); g.wireN = S + 1;
+  }
+  function pack(g, pts) {
+    var start = new Uint32Array(pts.length + 1), id = [], w = [];
+    pts.forEach(function(p, i) { weights(g, p).forEach(function(o) { id.push(o[0]); w.push(o[1]); }); start[i + 1] = id.length; });
+    return { p: pts, start: start, id: new Uint16Array(id), w: new Float32Array(w), v: new Float32Array(pts.length) };
+  }
+  function spreadVolts(s, c) {
+    for (var i = 0; i < s.v.length; i++) { var x = 0; for (var k = s.start[i]; k < s.start[i + 1]; k++) x += s.w[k] * c[s.id[k]]; s.v[i] = x; }
+  }
+
+  // ---------- Circuit ----------
+  // Branch [a, b, m]: m identical wires in parallel from a to b, where b = -1 is ground.
+  function branches(g, edge) {
+    var B = g.E.map(function(e) { return [e[0], e[1], 1]; });
+    if (edge === 'grounded') g.miss.forEach(function(m, i) { if (m) B.push([i, -1, m]); });
+    return B;
+  }
+  function pulse(t) { return t <= 0 || t >= 2.2 ? 0 : t < 1 ? t : t < 1.2 ? 1 : 2.2 - t; }   // 10 mA triangle-like pulse, times Z
+  function Sim(g, edge, ohm) {
+    var B = branches(g, edge), n = g.n, nb = B.length;
+    this.V = new Float64Array(n); this.I = new Float64Array(nb); this.t = 0; this.src = []; this.ohm = ohm;
+    var a = Int32Array.from(B, function(b) { return b[0]; }), b = Int32Array.from(B, function(x) { return x[1]; }), m = Float64Array.from(B, function(x) { return x[2]; });
+    var G = Float64Array.from(g.miss, function(x) { return edge === 'absorbing' ? x * ABSORB : 0; }), J = new Float64Array(n);
+    this.step = function() {                               // leapfrog: currents live half a step ahead of voltages
+      var V = this.V, I = this.I, k, r = this.ohm / Z * DT / 2, f = (1 - r) / (1 + r), h = DT / (1 + r);
+      J.fill(0);
+      for (k = 0; k < nb; k++) {
+        I[k] = I[k] * f + h * m[k] * (V[a[k]] - (b[k] < 0 ? 0 : V[b[k]]));
+        J[a[k]] -= I[k]; if (b[k] >= 0) J[b[k]] += I[k];
+      }
+      for (k = this.src.length - 1; k >= 0; k--) { var s = this.src[k], x = this.t + DT / 2 - s.t; J[s.i] += pulse(x); if (x > 3) this.src.splice(k, 1); }
+      for (k = 0; k < n; k++) { var q = G[k] * DT / 2; V[k] = (V[k] * (1 - q) + DT * J[k]) / (1 + q); }
+      this.t += DT;
+    };
+  }
+  var ABSORB = 0.6;                                        // edge conductance per missing wire, in units of 1/Z
+
+  // Vibration patterns: eigenvectors of the lattice Laplacian (cyclic Jacobi).
+  function modesOf(g, edge) {
+    var n = g.n, A = [], Q = [], i, j, k, p, q;
+    for (i = 0; i < n; i++) { A.push(new Float64Array(n)); Q.push(new Float64Array(n)); Q[i][i] = 1; A[i][i] = edge === 'open' ? g.nb[i].length : g.q; }
+    g.E.forEach(function(e) { A[e[0]][e[1]] = A[e[1]][e[0]] = -1; });
+    for (var sweep = 0; sweep < 14; sweep++) {
+      var off = 0;
+      for (p = 0; p < n; p++) for (q = p + 1; q < n; q++) off += A[p][q] * A[p][q];
+      if (off < 1e-18) break;
+      for (p = 0; p < n; p++) for (q = p + 1; q < n; q++) {
+        var x = A[p][q]; if (abs(x) < 1e-13) continue;
+        var th = (A[q][q] - A[p][p]) / (2 * x), t = (th >= 0 ? 1 : -1) / (abs(th) + sqrt(th * th + 1)), c = 1 / sqrt(t * t + 1), s = t * c, u, v, a = A[p], b = A[q];
+        for (k = 0; k < n; k++) { u = a[k]; v = b[k]; a[k] = c * u - s * v; b[k] = s * u + c * v; }
+        for (k = 0; k < n; k++) { u = A[k][p]; v = A[k][q]; A[k][p] = c * u - s * v; A[k][q] = s * u + c * v; }
+        a = Q[p]; b = Q[q];
+        for (k = 0; k < n; k++) { u = a[k]; v = b[k]; a[k] = c * u - s * v; b[k] = s * u + c * v; }
+      }
+    }
+    return Q.map(function(v, i) { return { l: A[i][i], v: v }; }).filter(function(m) { return m.l > 1e-6; }).sort(function(a, b) { return a.l - b.l; });
+  }
+
+  // ---------- State ----------
+  var opt = { kind: 'curved', edge: 'grounded', size: 1, ohm: 8, mode: 0 };
+  var g, sim, modes, source = 0, far = 0, hist = [], histTick = 0, touched = -1e9, played = false, idle = 0, coef;
+  var cache = {};
+  function lattice(kind, size) { var k = kind + size; return cache[k] || (cache[k] = build(kind, size)); }
+  function farthest(i) { var b = 0, m = -1; g.P.forEach(function(p, j) { var d = g.dist(p, g.P[i]); if (d > m + 1e-6) { m = d; b = j; } }); return b; }
+  function restart() { sim = new Sim(g, opt.edge, opt.mode ? 0 : opt.ohm); hist = []; }
+  function rebuild() {
+    g = lattice(opt.kind, opt.size); modes = null; source = 0; far = farthest(0); coef = new Float64Array(g.n);
+    if (opt.mode && opt.edge === 'absorbing') opt.mode = 0;
+    upload(); restart(); if (opt.mode) pluck(); sync();
+  }
+  function pluck() {
+    if (!modes) modes = modesOf(g, opt.edge);
+    var m = modes[opt.mode - 1], top = 0; restart();
+    m.v.forEach(function(x, i) { if (abs(x) > top + 1e-9) { top = abs(x); source = i; } }); far = farthest(source);
+    m.v.forEach(function(x, i) { sim.V[i] = 0.34 * x / top; });
+  }
+  function fire(i) {
+    if (opt.mode) { opt.mode = 0; restart(); }
+    source = i; far = farthest(i); sim.src.push({ i: i, t: sim.t }); sync();
+  }
+
+  // ---------- Exports ----------
+  function netlist() {
+    var o = [(g.kind === 'curved' ? 'Curved' : 'Flat') + '-space circuit: ' + g.n + ' nodes, ' + g.q + ' wires per node, ' + opt.edge + ' edge',
+      '* Each node: 1 nF to ground. Each wire: 10 uH with its resistance in series.',
+      '* Pulse enters at node ' + (source + 1) + '; the farthest node is ' + (far + 1) + '. Plot V(' + (source + 1) + ') and V(' + (far + 1) + ').',
+      'I1 0 ' + (source + 1) + ' PULSE(0 10m 0 100n 100n 20n 1)'];
+    for (var i = 0; i < g.n; i++) o.push('C' + (i + 1) + ' ' + (i + 1) + ' 0 1n');
+    var R = Math.max(opt.ohm, 0.001);                      // loops of ideal inductors are not allowed in SPICE
+    branches(g, opt.edge).forEach(function(b, k) {
+      k++; o.push('L' + k + ' ' + (b[0] + 1) + ' m' + k + ' ' + (10 / b[2]).toPrecision(8) + 'u', 'R' + k + ' m' + k + ' ' + (b[1] + 1) + ' ' + (R / b[2]).toPrecision(8));
+    });
+    if (opt.edge === 'absorbing') g.miss.forEach(function(m, i) { if (m) o.push('RE' + (i + 1) + ' ' + (i + 1) + ' 0 ' + (Z / (m * ABSORB)).toPrecision(8)); });
+    o.push('.TRAN 5n 3u 0 0.4n', '.PRINT TRAN V(' + (source + 1) + ') V(' + (far + 1) + ')', '.PROBE', '.END');
+    return o.join('\n') + '\n';
+  }
+  function matlab() {
+    var rows = function(a, f, per) { var o = [], s = a.map(f); for (var i = 0; i < s.length; i += per) o.push('  ' + s.slice(i, i + per).join('; ')); return o.join('\n'); };
+    var B = branches(g, opt.edge);
+    var o = ['% ' + (g.kind === 'curved' ? 'Curved' : 'Flat') + '-space circuit: ' + g.n + ' nodes, ' + g.q + ' wires per node, ' + opt.edge + ' edge',
+      'L = 10e-6; C = 1e-9; R = ' + opt.ohm + '; src = ' + (source + 1) + ';',
+      '% Node positions on the map', 'P = [', rows(g.P, function(p) { return p[0].toFixed(6) + ' ' + p[1].toFixed(6); }, 3) + '];',
+      '% Wires: from, to (0 = ground), how many in parallel', 'W = [', rows(B, function(b) { return (b[0] + 1) + ' ' + (b[1] + 1) + ' ' + b[2]; }, 6) + '];',
+      '% Triangles, for drawing', 'T = [', rows(g.F, function(f) { return (f[0] + 1) + ' ' + (f[1] + 1) + ' ' + (f[2] + 1); }, 6) + '];',
+      'n = size(P,1); m = size(W,1); B = zeros(m,n); G = zeros(n,1);',
+      'for k = 1:m', '  B(k,W(k,1)) = 1;', '  if W(k,2) > 0, B(k,W(k,2)) = -1; end', 'end'];
+    if (opt.edge === 'absorbing') o.push('% Resistors at the edge soak up the wave', 'G = ' + (ABSORB / Z) + '*[' + g.miss.join(' ') + ']\';');
+    return o.concat([
+      '% State x = [node voltages; wire currents], dx/dt = A*x + input',
+      'A = [-diag(G)/C, -B\'/C; diag(W(:,3))*B/L, -R/L*eye(m)];',
+      'dt = 1e-9; N = 3000; t = (0:N)*dt;',
+      'I = 0.01*max(0, min(min(t/100e-9, 1), (220e-9 - t)/100e-9));',
+      'S1 = eye(n+m) - dt/2*A; S2 = eye(n+m) + dt/2*A; M = S1\\S2;',
+      'u = zeros(n+m,1); u(src) = dt/(2*C); u = S1\\u;',
+      'x = zeros(n+m,1); V = zeros(n,N+1);',
+      'for k = 1:N', '  x = M*x + u*(I(k) + I(k+1)); V(:,k+1) = x(1:n);', 'end',
+      '% Watch the wave', 'for k = 1:30:N+1',
+      '  trisurf(T, P(:,1), P(:,2), V(:,k)); axis([-1 1 -1 1 -0.4 0.4]); caxis([-0.15 0.15])',
+      '  title(sprintf(\'%.2f microseconds\', t(k)*1e6)); drawnow', 'end']).join('\n') + '\n';
+  }
+
+  // ---------- WebGL ----------
+  var canvas = $('c'), gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  function fail(msg) { $('fail').style.display = 'grid'; $('fail').textContent = msg; }
+  if (!gl) { fail('This piece needs WebGL 2, which this browser has turned off or does not support. A current version of Chrome, Edge, Firefox or Safari should show it.'); return; }
+  canvas.addEventListener('webglcontextlost', function() { fail('The graphics driver reset. Reload the page to continue.'); });
+  function program(vs, fs) {
+    var p = gl.createProgram();
+    [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function(x) {
+      var s = gl.createShader(x[0]); gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + x[1]); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (var i = 0; i < n; i++) { var q = gl.getActiveUniform(p, i).name; u[q] = gl.getUniformLocation(p, q); }
+    return { p: p, u: u };
+  }
+  var RAMP = 'vec3 ramp(float v){ float a=abs(v); vec3 z=vec3(.03,.30,.29);' +
+    ' return v>0.?mix(mix(z,vec3(1.,.5,.12),smoothstep(0.,.55,a)),vec3(1.,.9,.6),smoothstep(.5,1.,a)):mix(mix(z,vec3(.16,.3,1.),smoothstep(0.,.55,a)),vec3(.7,.85,1.),smoothstep(.5,1.,a)); }';
+  var surfP = program(
+    'layout(location=0) in vec4 a; layout(location=1) in vec3 n; uniform mat4 M; out vec3 P,N; out float v; void main(){ P=a.xyz; N=n; v=a.w; gl_Position=M*vec4(P,1.); }',
+    'in vec3 P,N; in float v; uniform vec3 E; out vec4 o;' + RAMP +
+    'void main(){ vec3 V=normalize(E-P), n=normalize(N+vec3(0.,0.,1e-6)); if(dot(n,V)<0.) n=-n; vec3 c=ramp(v), L=normalize(vec3(.6,-.5,.9));' +
+    ' float d=.22+.7*max(dot(n,L),0.), s=pow(max(dot(n,normalize(L+V)),0.),36.)*.4, r=pow(1.-max(dot(n,V),0.),3.); float g=abs(v);' +
+    ' o=vec4(c*d*.78+c*g*.35+vec3(s)*.8+c*r*.5,.8); }');
+  var lineP = program(
+    'layout(location=0) in vec2 q; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec4 col; layout(location=4) in float w;' +
+    'uniform mat4 M; uniform vec2 R; uniform float px; out vec4 C; out float s;' +
+    'void main(){ vec4 A=M*vec4(a,1.), B=M*vec4(b,1.); if(A.w<.1||B.w<.1){ gl_Position=vec4(2.,2.,2.,1.); return; }' +
+    ' vec2 d=(B.xy/B.w-A.xy/A.w)*R; float l=length(d); d=l>1e-5?d/l:vec2(1.,0.); vec4 p=q.x<.5?A:B;' +
+    ' p.xy+=vec2(-d.y,d.x)*q.y*(w+1.5)*px/R*p.w; C=col; s=q.y; gl_Position=p; }',
+    'in vec4 C; in float s; out vec4 o; void main(){ o=vec4(C.rgb,1.)*C.a*smoothstep(0.,.75,1.-abs(s)); }');
+  var ballP = program(
+    'layout(location=0) in vec3 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; uniform mat4 M; out vec3 P,N; out vec4 K; void main(){ N=a; K=c; P=a*b.w+b.xyz; gl_Position=M*vec4(P,1.); }',
+    'in vec3 P,N; in vec4 K; uniform vec3 E; out vec4 o;' + RAMP +
+    'void main(){ vec3 n=normalize(N),V=normalize(E-P); vec3 c=K.w>.5?K.rgb:mix(ramp(K.x),vec3(.75,1.,.94),.45); o=vec4(c*(.4+.6*max(dot(n,normalize(vec3(.6,-.5,.9))),0.))+vec3(pow(1.-max(dot(n,V),0.),3.)*.2),1.); }');
+
+  function buffer(target, data, use) { var b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, use || gl.STATIC_DRAW); return b; }
+  function attr(i, n, stride, off, div) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, off * 4); if (div) gl.vertexAttribDivisor(i, div); }
+
+  var surfV = gl.createVertexArray(), posB = gl.createBuffer(), norB = gl.createBuffer(), idxB = gl.createBuffer(), pos, nor;
+  gl.bindVertexArray(surfV);
+  gl.bindBuffer(gl.ARRAY_BUFFER, posB); attr(0, 4, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, norB); attr(1, 3, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxB);
+  function upload() {
+    var n = g.sheet.p.length; pos = new Float32Array(n * 4); nor = new Float32Array(n * 3);
+    g.sheet.p.forEach(function(p, i) { pos[i * 4] = p[0] * SCALE; pos[i * 4 + 1] = p[1] * SCALE; });
+    gl.bindVertexArray(surfV);
+    gl.bindBuffer(gl.ARRAY_BUFFER, posB); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, norB); gl.bufferData(gl.ARRAY_BUFFER, nor, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.tri, gl.STATIC_DRAW); gl.bindVertexArray(null);
+  }
+  var ballV = gl.createVertexArray(), sp = [], si = [], BU = 20, BV = 12, i0, j0;
+  for (j0 = 0; j0 <= BV; j0++) for (i0 = 0; i0 <= BU; i0++) { var bt = j0 / BV * Math.PI, bp = i0 / BU * TAU; sp.push(sin(bt) * cos(bp), sin(bt) * sin(bp), cos(bt)); }
+  for (j0 = 0; j0 < BV; j0++) for (i0 = 0; i0 < BU; i0++) { var bq = j0 * (BU + 1) + i0; si.push(bq, bq + 1, bq + BU + 1, bq + 1, bq + BU + 2, bq + BU + 1); }
+  gl.bindVertexArray(ballV); buffer(gl.ARRAY_BUFFER, new Float32Array(sp)); attr(0, 3, 0, 0);
+  var balls = new Float32Array(8 * 400), ballB = buffer(gl.ARRAY_BUFFER, balls, gl.DYNAMIC_DRAW); attr(1, 4, 8, 0, 1); attr(2, 4, 8, 4, 1);
+  buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(si));
+  var MAXS = 6000, segs = new Float32Array(11 * MAXS), segN = 0, lineV = gl.createVertexArray();
+  gl.bindVertexArray(lineV); buffer(gl.ARRAY_BUFFER, new Float32Array([0, -1, 0, 1, 1, -1, 1, 1])); attr(0, 2, 0, 0);
+  var segB = buffer(gl.ARRAY_BUFFER, segs, gl.DYNAMIC_DRAW); attr(1, 3, 11, 0, 1); attr(2, 3, 11, 3, 1); attr(3, 4, 11, 6, 1); attr(4, 1, 11, 10, 1);
+  gl.bindVertexArray(null);
+
+  var cam = { yaw: -1.25, pitch: 0.72, dist: 8.4 }, hover = -1, view = null;
+  function matrix(asp, eye) {
+    var f = 1 / Math.tan(0.36), n = 0.1, z = 60, sy = sin(cam.yaw), cy = cos(cam.yaw), sp = sin(cam.pitch), cp = cos(cam.pitch);
+    var R = [-sy, cy, 0], B = [cp * cy, cp * sy, sp], U = [-sp * cy, -sp * sy, cp], D = cam.dist * Math.max(1, 1.2 / asp);
+    for (var i = 0; i < 3; i++) eye[i] = B[i] * D;
+    var a = (z + n) / (n - z), b = 2 * z * n / (n - z), m = new Float32Array(16);
+    for (i = 0; i < 3; i++) { m[i * 4] = R[i] * f / asp; m[i * 4 + 1] = U[i] * f; m[i * 4 + 2] = B[i] * a; m[i * 4 + 3] = -B[i]; }
+    m[14] = -D * a + b; m[15] = D; return m;
+  }
+  function height(v) { return 1.15 * Math.tanh(v * 3.4); }
+  function tone(v) { return Math.tanh(v * 6); }
+  function seg(x, y, z, X, Y, Zz, r, gg, b, a, w) {
+    if (segN >= MAXS) return; var k = segN++ * 11;
+    segs[k] = x; segs[k + 1] = y; segs[k + 2] = z; segs[k + 3] = X; segs[k + 4] = Y; segs[k + 5] = Zz; segs[k + 6] = r; segs[k + 7] = gg; segs[k + 8] = b; segs[k + 9] = a; segs[k + 10] = w;
+  }
+
+  function geometry() {
+    var V = sim.V, i, j, k, n = g.n, q, s = g.sheet;
+    for (i = 0; i < n; i++) { var r = g.inv[i], x = 0; for (j = 0; j < n; j++) x += r[j] * V[j]; coef[i] = x; }
+    spreadVolts(s, coef); spreadVolts(g.wire, coef);
+    for (i = 0; i < s.v.length; i++) { pos[i * 4 + 2] = height(s.v[i]); pos[i * 4 + 3] = tone(s.v[i]); }
+    nor.fill(0);
+    for (k = 0; k < g.tri.length; k += 3) {
+      var a = g.tri[k], b = g.tri[k + 1], c = g.tri[k + 2], A = a * 4, B = b * 4, D = c * 4;
+      var ux = pos[B] - pos[A], uy = pos[B + 1] - pos[A + 1], uz = pos[B + 2] - pos[A + 2], vx = pos[D] - pos[A], vy = pos[D + 1] - pos[A + 1], vz = pos[D + 2] - pos[A + 2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, sg = nz < 0 ? -1 : 1;
+      for (j = 0; j < 3; j++) { q = g.tri[k + j] * 3; nor[q] += nx * sg; nor[q + 1] += ny * sg; nor[q + 2] += nz * sg; }
+    }
+    segN = 0;
+    var w = g.wire, S = g.wireN;
+    g.E.forEach(function(e, m) {
+      var cur = Math.min(1, abs(sim.I[m]) * 3.2);
+      for (var t = 0; t < S - 1; t++) {
+        var u = m * S + t, p = w.p[u], o = w.p[u + 1];
+        seg(p[0] * SCALE, p[1] * SCALE, height(w.v[u]) + 0.008, o[0] * SCALE, o[1] * SCALE, height(w.v[u + 1]) + 0.008, 0.4 + 0.6 * cur, 0.9 + 0.1 * cur, 0.82 + 0.1 * cur, 0.3 + 0.65 * cur, 0.7 + 2 * cur);
+      }
+    });
+    if (g.kind === 'curved') for (i = 0; i < 160; i++) {
+      var h = i / 160 * TAU, H = (i + 1) / 160 * TAU;
+      seg(SCALE * cos(h), SCALE * sin(h), 0, SCALE * cos(H), SCALE * sin(H), 0, 0.39, 0.86, 0.78, 0.5, 1.4);
+    }
+    for (i = 0; i < n; i++) {
+      var pt = g.P[i], m2 = pt[0] * pt[0] + pt[1] * pt[1], size = g.kind === 'curved' ? 0.075 * (0.22 + 0.78 * (1 - m2)) : 0.32 * g.fit * 0.75;
+      if (i === hover || i === source || i === far) size = Math.max(size * 1.5, 0.045);
+      if (i === hover) size *= 1.25;
+      var mark = i === hover ? [1, 1, 1] : i === source ? [1, 0.76, 0.3] : i === far ? [0.42, 0.62, 1] : null;
+      k = i * 8; balls[k] = pt[0] * SCALE; balls[k + 1] = pt[1] * SCALE; balls[k + 2] = height(V[i]) + 0.01; balls[k + 3] = size;
+      if (mark) { balls[k + 4] = mark[0]; balls[k + 5] = mark[1]; balls[k + 6] = mark[2]; balls[k + 7] = 1; } else { balls[k + 4] = tone(V[i]); balls[k + 7] = 0; }
+    }
+  }
+
+  // ---------- Frame ----------
+  var last = performance.now(), owed = 0, textT = 0;
+  function draw() {
+    var now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if (document.hidden) return;
+    if (!calm && now - touched > 2500) cam.yaw += dt * 0.07;
+    if (!played && !calm && !opt.mode && (idle -= dt) <= 0) {            // until someone taps, keep the sheet alive
+      var inner = []; g.ring.forEach(function(r, i) { if (r <= 1) inner.push(i); });
+      fire(sim.t === 0 ? 0 : inner[Math.floor(Math.random() * inner.length)]); idle = 11;
+    }
+    owed += dt * SPEED;
+    while (owed >= DT) { owed -= DT; sim.step(); if (++histTick % 4 === 0) hist.push(sim.V[source], sim.V[far]); if (hist.length > 752) hist.splice(0, 2); }
+
+    var ratio = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    geometry();
+    var eye = [0, 0, 0], M = matrix(w / h, eye); view = M;
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+    gl.useProgram(ballP.p); gl.bindVertexArray(ballV); gl.bindBuffer(gl.ARRAY_BUFFER, ballB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, balls.subarray(0, g.n * 8));
+    gl.uniformMatrix4fv(ballP.u.M, false, M); gl.uniform3fv(ballP.u.E, eye); gl.drawElementsInstanced(gl.TRIANGLES, si.length, gl.UNSIGNED_SHORT, 0, g.n);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(surfP.p); gl.bindVertexArray(surfV);
+    gl.bindBuffer(gl.ARRAY_BUFFER, posB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos); gl.bindBuffer(gl.ARRAY_BUFFER, norB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, nor);
+    gl.uniformMatrix4fv(surfP.u.M, false, M); gl.uniform3fv(surfP.u.E, eye);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
+    gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, g.tri.length, gl.UNSIGNED_INT, 0);
+    gl.colorMask(true, true, true, true); gl.drawElements(gl.TRIANGLES, g.tri.length, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.depthMask(false); gl.useProgram(lineP.p); gl.bindVertexArray(lineV); gl.bindBuffer(gl.ARRAY_BUFFER, segB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, segs.subarray(0, segN * 11));
+    gl.uniformMatrix4fv(lineP.u.M, false, M); gl.uniform2f(lineP.u.R, w, h); gl.uniform1f(lineP.u.px, ratio); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, segN);
+    textT += dt; if (textT > 0.04) { textT = 0; scope(); }
+  }
+
+  var sc = $('scope'), sx = sc.getContext('2d');
+  function scope() {
+    var r = Math.min(window.devicePixelRatio || 1, 2), w = sc.clientWidth, h = sc.clientHeight; if (!w) return;
+    if (sc.width !== Math.round(w * r)) { sc.width = Math.round(w * r); sc.height = Math.round(h * r); }
+    sx.setTransform(r, 0, 0, r, 0, 0); sx.clearRect(0, 0, w, h);
+    var top = 0.1; hist.forEach(function(v) { top = Math.max(top, abs(v)); }); top = Math.ceil(top * 10) / 10;
+    var mid = h / 2, k = (h / 2 - 12) / top;
+    sx.strokeStyle = 'rgba(0,200,160,0.18)'; sx.lineWidth = 1; sx.beginPath();
+    for (var i = 1; i < 4; i++) { sx.moveTo(w * i / 4, 0); sx.lineTo(w * i / 4, h); }
+    sx.moveTo(0, mid); sx.lineTo(w, mid); sx.stroke();
+    [['#6fa4ff', 1], ['#ffc65c', 0]].forEach(function(c) {
+      sx.strokeStyle = c[0]; sx.lineWidth = 1.8; sx.beginPath();
+      for (var i = c[1]; i < hist.length; i += 2) { var x = w - (hist.length - i) / 2 / 375 * w, y = mid - hist[i] * k; if (i < 2) sx.moveTo(x, y); else sx.lineTo(x, y); }
+      sx.stroke();
+    });
+    sx.fillStyle = '#93b8b0'; sx.font = "12px 'Courier New', monospace";
+    sx.fillText('+' + top.toFixed(1) + ' V', 7, 15); sx.fillText('\u2212' + top.toFixed(1) + ' V', 7, h - 7);
+    sx.textAlign = 'right'; sx.fillText('last 1.5 \u00b5s', w - 7, h - 7); sx.textAlign = 'left';
+  }
+
+  // ---------- Panel ----------
+  function press(id, v) { [].forEach.call($(id).children, function(b) { b.setAttribute('aria-pressed', b.dataset.v === v); }); }
+  function sync() {
+    press('kind', opt.kind); press('edge', opt.edge);
+    $('size').value = opt.size; $('o-size').textContent = g.n + ' nodes';
+    $('res').value = opt.ohm; $('o-res').textContent = opt.ohm + ' \u03a9'; $('mode').value = opt.mode;
+    $('o-mode').textContent = opt.mode && modes ? 'note ' + opt.mode + ', ' + (sqrt(modes[opt.mode - 1].l) / (TAU * T0)).toFixed(2) + ' MHz' : 'off';
+    $('intro').textContent = g.kind === 'curved'
+      ? 'Seven wires at every node instead of six. That one extra wire is enough to give the circuit negatively curved space, like the saddle, and electricity has no choice but to follow it.'
+      : 'Six wires at every node make ordinary flat space, like triangular tiles on a table. Switch to seven and watch how the same pulse behaves.';
+    var rim = g.miss.filter(function(m) { return m > 0; }).length, sp = sqrt(g.q * (g.kind === 'curved' ? 2 * Math.log(Math.cosh(g.h / 2)) / (g.h * g.h) : 0.25)) / T0;
+    $('read').innerHTML = [['Inductors between nodes', g.E.length], ['Capacitors', g.n], ['Nodes on the edge', rim + ' of ' + g.n + ' (' + Math.round(100 * rim / g.n) + '%)'],
+      ['Wave speed, about', Math.round(sp) + ' wires per \u00b5s'], ['Slowed down by', Math.round(1 / (SPEED * T0) * 1e6 / 1e5) / 10 + ' million times']]
+      .map(function(r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+    $('net').textContent = netlist(); $('mat').textContent = matlab();
+  }
+  $('kind').addEventListener('click', function(e) { var v = e.target.dataset.v; if (v && v !== opt.kind) { opt.kind = v; rebuild(); idle = 0.4; if (played && !opt.mode) fire(0); } });
+  $('edge').addEventListener('click', function(e) { var v = e.target.dataset.v; if (v && v !== opt.edge) { opt.edge = v; var s = source; rebuild(); idle = 0.4; if (played && !opt.mode) fire(s); } });
+  $('size').addEventListener('input', function() { opt.size = +this.value; rebuild(); idle = 0.4; if (played && !opt.mode) fire(0); });
+  $('res').addEventListener('input', function() { opt.ohm = +this.value; if (!opt.mode) sim.ohm = opt.ohm; sync(); });
+  $('mode').addEventListener('input', function() {
+    opt.mode = +this.value; played = true;
+    if (opt.mode && opt.edge === 'absorbing') { opt.edge = 'grounded'; modes = null; }
+    if (opt.mode) pluck(); else restart(); sync();
+  });
+  $('again').addEventListener('click', function() { played = true; fire(source); });
+  $('clear').addEventListener('click', function() { played = true; opt.mode = 0; restart(); sync(); });
+  document.addEventListener('click', function(e) {
+    var c = e.target.dataset && e.target.dataset.copy, s = e.target.dataset && e.target.dataset.save, b = e.target;
+    if (c) {
+      var done = function(t) { b.textContent = t; setTimeout(function() { b.textContent = 'Copy'; }, 1500); };
+      var hand = function() { var r = document.createRange(); r.selectNodeContents($(c)); var q = getSelection(); q.removeAllRanges(); q.addRange(r); done(document.execCommand('copy') ? 'Copied' : 'Selected, press Ctrl+C'); };
+      if (navigator.clipboard) navigator.clipboard.writeText($(c).textContent).then(function() { done('Copied'); }, hand); else hand();
+    }
+    if (s) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$(s).textContent], { type: 'text/plain' }));
+      a.download = s === 'net' ? 'curved_space_circuit.cir' : 'curved_space_circuit.m'; a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+    }
+  });
+
+  // ---------- Pointer ----------
+  function pick(ev) {
+    if (!view) return -1;
+    var b = canvas.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top, best = -1, m = ev.pointerType === 'touch' ? 34 : 24;
+    for (var i = 0; i < g.n; i++) {
+      var p = [g.P[i][0] * SCALE, g.P[i][1] * SCALE, height(sim.V[i])], c = [0, 1, 3].map(function(r) { return view[r] * p[0] + view[4 + r] * p[1] + view[8 + r] * p[2] + view[12 + r]; });
+      var d = Math.hypot((c[0] / c[2] * 0.5 + 0.5) * b.width - x, (0.5 - c[1] / c[2] * 0.5) * b.height - y);
+      if (d < m) { m = d; best = i; }
+    }
+    return best;
+  }
+  var ptr = new Map(), gap = 0, moved = 0;
+  function wake() { touched = performance.now(); }
+  function zoom(k) { cam.dist = clamp(cam.dist * k, 4, 18); wake(); }
+  function turn(x, y) { cam.yaw -= x; cam.pitch = clamp(cam.pitch + y, -1.5, 1.55); wake(); }
+  function spread() { var a = Array.from(ptr.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  canvas.addEventListener('pointerdown', function(e) {
+    canvas.setPointerCapture(e.pointerId); if (!ptr.size) moved = 0; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); wake();
+    if (ptr.size === 2) { gap = spread(); moved = 99; }
+  });
+  canvas.addEventListener('pointermove', function(e) {
+    var p = ptr.get(e.pointerId);
+    if (!p) { hover = e.pointerType === 'mouse' ? pick(e) : -1; canvas.classList.toggle('hit', hover >= 0); if (hover >= 0) wake(); return; }
+    var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += abs(dx) + abs(dy);
+    if (ptr.size === 1 && moved > 6) turn(dx * 0.007, dy * 0.007);
+    else if (ptr.size === 2) { var s = spread(); if (s > 0 && gap > 0) zoom(gap / s); gap = s; }
+  });
+  canvas.addEventListener('pointerup', function(e) {
+    if (ptr.size === 1 && moved <= 6) { var i = pick(e); if (i >= 0) { played = true; fire(i); } }
+    ptr.delete(e.pointerId);
+  });
+  canvas.addEventListener('pointercancel', function(e) { ptr.delete(e.pointerId); });
+  canvas.addEventListener('pointerleave', function() { hover = -1; });
+  canvas.addEventListener('wheel', function(e) { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0013)); }, { passive: false });
+  canvas.addEventListener('keydown', function(e) {
+    var k = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key];
+    if (k) { turn(k[0], k[1]); e.preventDefault(); } else if (e.key === '+' || e.key === '=') zoom(0.9); else if (e.key === '-') zoom(1.1);
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); played = true; fire(source); }
+  });
+
+  // For the browser console: node voltages at each time (microseconds) after one pulse, with the current settings.
+  window.circuit = {
+    run: function(times, dt) {
+      var keep = DT, s; DT = dt || keep; s = new Sim(g, opt.edge, opt.ohm); s.src.push({ i: source, t: 0 });
+      var out = times.map(function(t) { while (s.t < t / T0 - DT / 2) s.step(); return Array.from(s.V); });
+      DT = keep; return out;
+    },
+    notes: function() { return (modes || (modes = modesOf(g, opt.edge))).map(function(m) { return sqrt(m.l) / (TAU * T0); }); },
+    lattice: function() { return { rings: g.ring, degree: g.nb.map(function(a) { return a.length; }), edges: g.E.length, triangles: g.F.length }; }
+  };
+
+  rebuild();
+  setInterval(draw, 1000 / 60);
+})();
+</script>
+</body>
+</html>
