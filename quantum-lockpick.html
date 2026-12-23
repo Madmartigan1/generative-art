@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Quantum Lockpick</title>
+<meta name="description" content="Turn the dial until the dots line up, and watch a quantum algorithm split a number into its secret primes.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Generative Art">
+<meta property="og:title" content="The Quantum Lockpick">
+<meta property="og:description" content="Turn the dial until the dots line up, and watch a quantum algorithm split a number into its secret primes.">
+<meta property="og:url" content="https://madmartigan1.github.io/generative-art/quantum-lockpick.html">
+<meta property="og:image" content="https://madmartigan1.github.io/generative-art/previews/quantum-lockpick.jpg">
+<meta property="og:image:width" content="1000">
+<meta property="og:image:height" content="625">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #000; color: #b9d8d1; font: 14px/1.55 'Courier New', monospace;
+    display: grid; grid-template-columns: minmax(0, 1fr) 392px; overflow: hidden;
+  }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #c:focus-visible { outline: 1px solid #64dcc8; outline-offset: -3px; }
+  #hint { position: absolute; left: 24px; bottom: 20px; right: 24px; pointer-events: none; color: #93b8b0; }
+  #fail { position: absolute; inset: 0; display: none; place-content: center; padding: 32px; text-align: center; background: #000; }
+  aside { overflow-y: auto; padding: 24px 26px 40px; border-left: 1px solid rgba(0,200,160,0.18); background: #030807; }
+  a { color: #64dcc8; text-underline-offset: 3px; }
+  h1 { font-size: 25px; line-height: 1.2; color: #e2fff8; margin: 14px 0 6px; }
+  aside p { margin-bottom: 12px; }
+  .note { color: #93b8b0; }
+  button { font: inherit; color: inherit; background: none; cursor: pointer; padding: 8px 6px; border: 1px solid rgba(0,200,160,0.35); border-radius: 7px; }
+  button:hover { background: rgba(0,200,160,0.1); }
+  button[aria-pressed="true"] { background: rgba(0,200,160,0.2); color: #e2fff8; border-color: #64dcc8; }
+  button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #64dcc8; outline-offset: 2px; }
+  fieldset { border: 0; margin-top: 14px; min-width: 0; }
+  legend, .ctl label { color: #b9d8d1; margin-bottom: 5px; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; min-width: 0; }
+  .ctl { margin-top: 14px; }
+  .ctl label { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+  output { color: #e2fff8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; height: 28px; accent-color: #64dcc8; cursor: pointer; display: block; }
+  .wrap { flex-wrap: wrap; } .wrap button { flex: 1 1 42%; }
+  .main { background: #64dcc8; color: #00201b; border-color: #64dcc8; font-weight: 700; }
+  .main:hover { background: #8cebda; }
+  h2 { font-size: 19px; line-height: 1.3; color: #e2fff8; margin-bottom: 8px; } sub { font-size: 0.7em; line-height: 0; }
+  #read div { display: flex; justify-content: space-between; gap: 14px; } #read dt { color: #93b8b0; } #read dd { color: #e2fff8; text-align: right; }
+  h2 { margin-top: 22px; } button:disabled { opacity: 0.6; cursor: default; } #read { margin-top: 14px; }
+  #locks button { flex: 1 1 28%; }
+  #log { list-style: none; margin: 14px 0; min-height: 330px; padding: 14px 16px 4px; border: 1px solid rgba(0,200,160,0.22); border-radius: 7px; }
+  #log li { margin-bottom: 10px; } #log b { color: #e2fff8; font-weight: 400; } #log strong { color: #ffd58a; } sup { font-size: 0.7em; line-height: 0; }
+  #scale { min-height: 6.4em; margin-top: 6px; } #est { margin: 0 0 12px 18px; } #est b { color: #e2fff8; font-weight: 400; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: #64dcc8; }
+  pre { margin: 10px 0; padding: 12px; max-height: 240px; overflow: auto; background: #000; border: 1px solid rgba(0,200,160,0.18); border-radius: 7px; font: 12.5px/1.5 'Courier New', monospace; }
+  details .note { margin-top: 10px; }
+  @media (max-width: 860px) {
+    body { display: block; overflow: auto; }
+    #stage { height: 56vh; height: 56svh; }
+    #hint { left: 16px; bottom: 10px; right: 16px; font-size: 13px; }
+    aside { border-left: 0; border-top: 1px solid rgba(0,200,160,0.18); padding: 18px 18px 40px; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" tabindex="0" role="slider" aria-label="Dial setting" aria-valuemin="0" aria-valuemax="255" aria-valuenow="0"></canvas>
+  <p id="hint">Drag around the ring to turn the dial.</p>
+</div>
+<aside>
+  <a href="index.html">All pieces</a>
+  <h1>The Quantum Lockpick</h1>
+  <p>Many of the internet&rsquo;s locks rest on one number, made by multiplying two secret primes. Multiplying is easy. Undoing it is brutally hard, unless you can hear the number&rsquo;s hidden rhythm.</p>
+  <fieldset><legend>Choose a lock</legend><div class="row wrap" id="locks"></div></fieldset>
+  <div class="row" style="margin-top:12px"><button id="go" class="main">Pick the lock</button><button id="new">New guess</button></div>
+  <dl id="read"></dl>
+  <ol id="log" aria-live="polite"></ol>
+
+  <h2>What you are seeing</h2>
+  <p>Each dot is one try: the guess multiplied by itself some number of times. Its color is the remainder left after dividing by the lock. Turning the dial winds the tries around the center.</p>
+  <p>At most settings, dots of the same color scatter and cancel out. At a few, they fall into line and add up. Those settings give away the rhythm.</p>
+  <p>Here the dial sweeps past the settings one by one. A quantum computer holds them all at once, and only the ones that add up are likely to be seen. This is Shor&rsquo;s algorithm, from 1994.</p>
+
+  <h2>How big is a real lock?</h2>
+  <div class="ctl"><label for="bits"><span>Lock size</span><output id="o-bits"></output></label><input type="range" id="bits" min="0" max="9" step="1" value="0"></div>
+  <p id="scale"></p>
+
+  <h2>Should you worry?</h2>
+  <p>Not today. No publicly known quantum computer can open a real lock. But the estimated size of one that could keeps falling:</p>
+  <ul id="est">
+    <li><b>20 million qubits</b> for a 2048-bit lock, in <a href="https://arxiv.org/abs/1905.09749" target="_blank" rel="noopener">2019</a></li>
+    <li><b>Under 1 million</b> for the same lock, in <a href="https://arxiv.org/abs/2505.15917" target="_blank" rel="noopener">2025</a></li>
+    <li><b>Under half a million</b> for the keys behind Bitcoin and Ethereum, in <a href="https://arxiv.org/abs/2603.28846" target="_blank" rel="noopener">2026</a></li>
+  </ul>
+  <p>Those crypto keys use a different kind of math, elliptic curves, but the same trick works on them. Scrambled files (AES) and fingerprints (SHA-256) have no rhythm like this to find, so they hold up far better.</p>
+  <p>Replacement locks exist and are being installed now. One reason for the hurry is that secrets <a href="https://nist.gov/news-events/news/2026/10/nist-report-provides-guidelines-transition-post-quantum-cryptography" target="_blank" rel="noopener">recorded today could be opened later</a>.</p>
+
+  <p class="note">The quantum part is simulated exactly, on an ordinary computer, for very small numbers. A real attack would need error correction and a much cleverer layout than this textbook version. The picture shows the first <span id="shown"></span> tries, while the calculation uses all <span id="total"></span>.</p>
+  <p class="note">Algorithm: Peter W. Shor, <a href="https://arxiv.org/abs/quant-ph/9508027" target="_blank" rel="noopener">Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer</a>. The picture of tries that line up or cancel owes a lot to Scott Aaronson&rsquo;s <a href="https://scottaaronson.blog/?p=208" target="_blank" rel="noopener">Shor, I&rsquo;ll do it</a>.</p>
+  <details><summary>Run it in MATLAB <span class="note">(AI-generated code - tested in GNU Octave)</span></summary>
+    <pre id="mat" tabindex="0"></pre>
+    <div class="row"><button id="copy">Copy</button><button id="save">Save .m file</button></div>
+    <p class="note">Checked with <a href="https://octave.org/" target="_blank" rel="noopener">GNU Octave</a> 11.3, the free, open-source program that runs MATLAB-style code. For all six locks, it gave the same chances and the same factors as this page. Not yet run in MATLAB itself.</p>
+  </details>
+</aside>
+<script>
+(function() {
+  'use strict';
+  var TAU = Math.PI * 2, $ = function(id) { return document.getElementById(id); }, calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function gcd(a, b) { while (b) { var t = a % b; a = b; b = t; } return a; }
+  function pow(a, n, N) { var r = 1; while (n--) r = r * a % N; return r; }
+
+  // ---------- The algorithm ----------
+  function fft(re, im) {
+    var n = re.length, i, j = 0, k, len, t;
+    for (i = 1; i < n; i++) { for (k = n >> 1; j & k; k >>= 1) j ^= k; j ^= k; if (i < j) { t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (len = 2; len <= n; len <<= 1) for (k = 0; k < len / 2; k++) {
+      var c = Math.cos(TAU * k / len), s = Math.sin(TAU * k / len);
+      for (i = k; i < n; i += len) { j = i + len / 2; var a = re[j] * c - im[j] * s, b = re[j] * s + im[j] * c; re[j] = re[i] - a; im[j] = im[i] - b; re[i] += a; im[i] += b; }
+    }
+  }
+  // Every try x is held at once. Seeing one remainder leaves only the tries that gave it. Then the waves interfere.
+  function simulate(N, a, seen) {
+    var Q = 1, f, x, re, im, A = 0, P; while (Q < N * N) Q *= 2;
+    f = new Uint16Array(Q); f[0] = 1; for (x = 1; x < Q; x++) f[x] = f[x - 1] * a % N;
+    if (seen === undefined) seen = f[Math.floor(Math.random() * Q)];
+    re = new Float64Array(Q); im = new Float64Array(Q); for (x = 0; x < Q; x++) if (f[x] === seen) { re[x] = 1; A++; }
+    fft(re, im); P = new Float64Array(Q); for (x = 0; x < Q; x++) P[x] = (re[x] * re[x] + im[x] * im[x]) / (Q * A);
+    return { N: N, a: a, Q: Q, f: f, seen: seen, P: P, top: Math.max.apply(null, P) };
+  }
+  function look(S) { var u = Math.random(), c = 0; while (c < S.Q - 1 && (u -= S.P[c]) > 0) c++; return c; }
+  function finish(S, c) {                                    // the ordinary arithmetic after the quantum part
+    var N = S.N, d, k, r, h, o = { c: c, ok: false };
+    if (c === 0) { o.why = 'zero'; return o; }
+    for (d = 1; d < N; d++) { k = Math.round(c * d / S.Q); if (Math.abs(c / S.Q - k / d) <= 0.5 / S.Q) break; }
+    if (d >= N || k === 0) { o.why = 'noise'; return o; } o.k = k; o.d = d;
+    for (r = d; r < N && pow(S.a, r, N) !== 1; ) r += d; if (r >= N) { o.why = 'noise'; return o; } o.r = r;
+    if (r % 2) { o.why = 'odd'; return o; }
+    h = pow(S.a, r / 2, N); o.h = h; o.p = gcd(h - 1, N); o.q = gcd(h + 1, N); if (h === N - 1) { o.why = 'mirror'; return o; }
+    o.ok = true; return o;
+  }
+
+  // ---------- State ----------
+  var LOCKS = [15, 21, 35, 55, 77, 91], S, dial = 0, result = null, phase = 'free', T = 0, from = 0, tries = 0, dim = 0, open = 0, swept = 0, touched = false;
+  function guess(N, not) { var a; do a = 2 + Math.floor(Math.random() * (N - 3)); while (gcd(a, N) > 1 || a === not || pow(a, 2, N) === 1); return a; }
+  function start(N, a, seen) { S = simulate(N, a, seen); dial = 0; result = null; phase = 'free'; dim = open = swept = 0; tries = 0; bins = null; steps(); panel(); }
+  function pick() { S = simulate(S.N, S.a); bins = null; result = null; open = 0; swept = 0; dim = 0; tries++; phase = 'dim'; T = 0; touched = true; steps(); panel(); if (calm) { dim = swept = 1; land(); } }
+  function land() { result = finish(S, look(S)); from = dial % S.Q; phase = 'land'; T = 0; if (calm) { dial = result.c; phase = 'done'; steps(); panel(); } }
+
+  // ---------- Words ----------
+  function steps() {
+    var L = [], N = S.N, a = S.a, seq = [], i, r = result; for (i = 0; i < 8; i++) seq.push(S.f[i]);
+    L.push('Guess <b>' + a + '</b>. Keep multiplying by it, and keep only the remainder after dividing by ' + N + ': ' + seq.join(', ') + ' &hellip;');
+    if (phase !== 'free') L.push('Look at the remainder. It comes out as <b>' + S.seen + '</b>, so only the tries that gave ' + S.seen + ' are left.');
+    if (r && phase === 'done') {
+      var at = 'Look at the dial. It landed on <b>' + r.c + '</b> out of ' + S.Q;
+      if (r.why === 'zero') L.push(at + '. Zero says nothing about the rhythm. Bad luck, so try again.');
+      else if (r.why === 'noise') L.push(at + ', just beside a peak. That is too far off to read the rhythm. Try again.');
+      else {
+        L.push(at + ', which is ' + (r.c * r.d === r.k * S.Q ? 'exactly ' : 'very close to ') + r.k + '/' + r.d + '. ' + (r.r === r.d ? 'So the rhythm is <b>' + r.r + '</b>.' : 'Testing multiples of ' + r.d + ' gives the rhythm, <b>' + r.r + '</b>.'));
+        if (r.why === 'odd') L.push('That is odd, and the last step needs to cut it in half. This guess cannot open the lock. Try a new one.');
+        else {
+          var s = 'Go half a rhythm: ' + a + '<sup>' + r.r / 2 + '</sup> leaves ' + r.h + '. Its neighbors are ' + (r.h - 1) + ' and ' + (r.h + 1) + '.';
+          if (r.why === 'mirror') L.push(s + ' One of them is the lock itself, so this guess gives nothing away. Try a new one.');
+          else { L.push(s + ' They share ' + r.p + ' and ' + r.q + ' with the lock.'); L.push('<strong>' + N + ' = ' + r.p + ' &times; ' + r.q + '. The lock is open.</strong>'); }
+        }
+      }
+    }
+    $('log').innerHTML = L.map(function(x) { return '<li>' + x + '</li>'; }).join('');
+  }
+  function chance(p) { return p > 0.0995 ? Math.round(p * 100) + '%' : p > 0.00095 ? (p * 100).toFixed(1) + '%' : p < 1e-9 ? 'none' : 'under 0.1%'; }
+  function readout() {
+    var c = Math.round(dial) % S.Q; if (readout.c === c && readout.S === S) return; readout.c = c; readout.S = S;
+    $('read').innerHTML = '<div><dt>Dial setting</dt><dd>' + c + ' of ' + S.Q + '</dd></div><div><dt>Chance of landing here</dt><dd>' + chance(S.P[c]) + '</dd></div>';
+    canvas.setAttribute('aria-valuenow', c); canvas.setAttribute('aria-valuemax', S.Q - 1); canvas.setAttribute('aria-valuetext', c + ', chance ' + chance(S.P[c]));
+  }
+  function panel() {
+    [].forEach.call($('locks').children, function(b) { b.setAttribute('aria-pressed', +b.dataset.n === S.N); });
+    var busy = phase === 'dim' || phase === 'sweep' || phase === 'land'; $('go').disabled = busy; $('go').textContent = busy ? 'Listening…' : phase === 'done' ? (result.ok ? 'Pick it again' : 'Try again') : 'Pick the lock';
+    $('shown').textContent = shown(); $('total').textContent = S.Q.toLocaleString('en-US'); $('mat').textContent = matlab();
+  }
+  var BITS = [5, 8, 16, 32, 64, 128, 256, 512, 1024, 2048];
+  function scale() {
+    var n = BITS[+$('bits').value], l = 2 * n * Math.LOG10E * Math.LN2 + Math.log(16) / Math.LN10, b = Math.pow(10, l), t, u = ['bytes', 'KB', 'MB', 'GB'], i = 0;
+    if (l < 12) { while (b >= 1000 && i < 3) { b /= 1000; i++; } t = 'about ' + Math.round(b) + ' ' + u[i] + ' of memory' + (n === 5 ? '. That is roughly what you are playing with here' : n === 16 ? '. A big home computer could just about manage' : ''); }
+    else t = 'about 10<sup>' + Math.round(l - 9) + '</sup> GB of memory' + (l > 80 ? '. The observable universe has only about 10<sup>80</sup> atoms' : '. That is far more than any computer has');
+    $('o-bits').textContent = n + ' bits'; $('scale').innerHTML = 'Simulating the dial for this lock the way this page does would take ' + t + '.' + (n === 2048 ? ' This is a size used by real websites. A quantum computer would not need the memory, which is the whole point.' : '');
+  }
+
+  // ---------- MATLAB ----------
+  function matlab() {
+    var c = result ? result.c : Math.round(S.Q / 1) && S.P.indexOf(Math.max.apply(null, S.P.slice(1)), 1);
+    return ['% Shor\'s algorithm, simulated: find the primes hidden in N', 'N = ' + S.N + ';  a = ' + S.a + ';       % the lock and the guess', 'seen = ' + S.seen + ';             % the remainder that was seen', 'c = ' + c + ';                % where the dial landed', '',
+      'Q = 2^nextpow2(N^2);       % number of tries held at once', 'f = zeros(1, Q); f(1) = 1;', 'for x = 2:Q, f(x) = mod(f(x-1)*a, N); end', 'state = double(f == seen); state = state / norm(state);', 'P = abs(fft(state)).^2 / Q;  % chance of each dial setting', '',
+      '% Ordinary arithmetic from here: turn c/Q into a simple fraction k/r', 'r = 0;', 'for d = 1:N-1', '  k = round(c*d/Q);', '  if k > 0 && abs(c/Q - k/d) <= 0.5/Q, r = d; break, end', 'end', 'if r == 0, disp(\'No luck with this setting. Try another peak.\'), return, end',
+      'step = r; while r < N && f(r+1) ~= 1, r = r + step; end', 'if r >= N, disp(\'No luck with this setting. Try another peak.\'), return, end', 'fprintf(\'The remainders repeat every %d\\n\', r)', 'figure; stem(0:Q-1, P, \'Marker\', \'none\'); xlabel(\'dial setting\'); ylabel(\'chance\')',
+      'if mod(r, 2) || f(r/2+1) == N-1', '  disp(\'This guess cannot open the lock. Try another a.\')', 'else', '  p = gcd(f(r/2+1) - 1, N);', '  fprintf(\'%d = %d x %d\\n\', N, p, N/p)', 'end'].join('\n') + '\n';
+  }
+
+  // ---------- Drawing ----------
+  var canvas = $('c'), g = canvas.getContext('2d'), W = 1, H = 1, R = 100, bins = null, dots = {}, NB = 1440;
+  function shown() { return Math.min(520, Math.max(160, S.Q / 8)); }
+  function sprite(h) {
+    if (dots[h]) return dots[h]; var c = document.createElement('canvas'), x, r; c.width = c.height = 48; x = c.getContext('2d'); r = x.createRadialGradient(24, 24, 0, 24, 24, 24); r.addColorStop(0, '#fff'); r.addColorStop(0.16, 'hsl(' + h + ',95%,72%)'); r.addColorStop(0.34, 'hsla(' + h + ',95%,60%,0.35)'); r.addColorStop(1, 'hsla(' + h + ',95%,50%,0)'); x.fillStyle = r; x.fillRect(0, 0, 48, 48); return dots[h] = c;
+  }
+  function hues() { var m = {}, l = [], i; for (i = 0; i < S.Q && !(S.f[i] in m); i++) { m[S.f[i]] = 1; l.push(S.f[i]); } l.forEach(function(v, i) { m[v] = Math.round((165 + i / l.length * 330) % 360); }); return m; }
+  var last = performance.now();
+  function draw() {
+    var now = performance.now(), dt = Math.min((now - last) / 1000, 0.1), i, a, r; last = now; if (document.hidden) return;
+    var px = Math.min(window.devicePixelRatio || 1, 2); W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return; R = Math.min(W, H) * 0.5;
+    if (canvas.width !== Math.round(W * px) || canvas.height !== Math.round(H * px)) { canvas.width = Math.round(W * px); canvas.height = Math.round(H * px); }
+    T += dt;
+    if (phase === 'free' && !touched && !calm) dial = (dial + dt * S.Q * 0.012) % S.Q;
+    if (phase === 'dim') { dim = Math.min(1, T / 0.9); dial *= Math.exp(-dt * 6); if (T > 1.3) { phase = 'sweep'; T = 0; } }
+    else if (phase === 'sweep') { swept = Math.min(1, T / 9); dial = swept * S.Q * 0.99999; if (swept >= 1) land(); }
+    else if (phase === 'land') { var q = Math.min(1, T / 1.4), e = 1 - Math.pow(1 - q, 3); dial = from * (1 - e) + result.c * e; if (q >= 1) { dial = result.c; phase = 'done'; steps(); panel(); } }
+    if (phase === 'done' && result.ok) open += (1 - open) * (1 - Math.exp(-dt * 3));
+    readout();
+    if (!bins) { bins = { h: hues(), p: new Float64Array(NB) }; for (i = 0; i < S.Q; i++) { var b = Math.round(i / S.Q * NB) % NB; bins.p[b] = Math.max(bins.p[b], S.P[i] / S.top); } }
+    g.setTransform(px, 0, 0, px, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.translate(W / 2, H / 2);
+    var ring = R * 0.68, turn = dial / S.Q * TAU, n = shown();
+    g.strokeStyle = 'rgba(100,220,200,0.35)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, ring, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(100,220,200,0.22)'; g.beginPath();
+    for (i = 0; i < 120; i++) { a = i / 120 * TAU; r = ring + (i % 10 ? 4 : 9); g.moveTo(Math.sin(a) * ring, -Math.cos(a) * ring); g.lineTo(Math.sin(a) * r, -Math.cos(a) * r); } g.stroke();
+    g.globalCompositeOperation = 'lighter';
+    if (swept > 0) {                                         // chances, revealed as the dial passes
+      for (i = 0; i < NB; i++) { if (i / NB > swept || bins.p[i] < 0.004) continue; a = i / NB * TAU; var h = bins.p[i], s = Math.sin(a), k = -Math.cos(a), r1 = ring + 3 + h * R * 0.25, near = result && phase !== 'sweep' ? Math.exp(-Math.pow(((i / NB - result.c / S.Q + 1.5) % 1 - 0.5) * 90, 2)) : 0;
+        g.strokeStyle = 'rgba(255,' + Math.round(190 + 40 * near) + ',' + Math.round(80 + 130 * near) + ',' + (0.35 + 0.65 * h) + ')'; g.lineWidth = 2 + 2 * near; g.beginPath(); g.moveTo(s * (ring + 3), k * (ring + 3)); g.lineTo(s * r1, k * r1); g.stroke();
+        if (h > 0.3) { var z = R * (0.05 + 0.05 * near) * h; g.globalAlpha = 0.8; g.drawImage(sprite(42), s * r1 - z, k * r1 - z, z * 2, z * 2); g.globalAlpha = 1; } }
+    }
+    var size = Math.max(5, R * 0.026);
+    for (i = 0; i < n; i++) {                                // try number i, wound around by the dial
+      var mine = S.f[i] === S.seen, al = mine ? 0.95 : 0.8 * (1 - dim * 0.95); if (al < 0.01) continue;
+      a = turn * i; r = ring * (0.06 + 0.88 * Math.sqrt((i + 1) / n)); var d = size * (mine ? 1 + dim * 0.5 : 1); g.globalAlpha = al; g.drawImage(sprite(bins.h[S.f[i]]), Math.sin(a) * r - d, -Math.cos(a) * r - d, d * 2, d * 2);
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    var hx = Math.sin(turn) * ring, hy = -Math.cos(turn) * ring; g.fillStyle = '#e2fff8'; g.beginPath(); g.arc(hx, hy, 8, 0, TAU); g.fill(); g.strokeStyle = 'rgba(226,255,248,0.4)'; g.lineWidth = 6; g.beginPath(); g.arc(hx, hy, 12, 0, TAU); g.stroke();
+    lock(result && result.ok ? open : 0); 
+  }
+  function lock(o) {                                         // the padlock in the middle
+    var s = R * 0.125, t = String(S.N); g.save(); g.fillStyle = 'rgba(0,0,0,0.72)'; g.beginPath(); g.arc(0, 0, s * (1.75 + o * 0.5), 0, TAU); g.fill(); g.strokeStyle = g.fillStyle = o > 0.5 ? '#ffd58a' : '#64dcc8'; g.lineWidth = s * 0.17; g.lineCap = 'round';
+    g.save(); g.translate(s * 0.42, -s * 0.22 - o * s * 0.36); g.beginPath(); g.moveTo(0, o * s * 0.36); g.lineTo(0, -s * 0.3); g.arc(-s * 0.42, -s * 0.3, s * 0.42, 0, Math.PI, true); g.lineTo(-s * 0.84, 0); g.stroke(); g.restore();
+    g.beginPath(); g.rect(-s * 0.78, -s * 0.24, s * 1.56, s * 1.1); g.fill(); g.fillStyle = '#00201b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 ' + Math.round(s * 0.72) + "px 'Courier New', monospace"; g.fillText(t, 0, s * 0.35);
+    if (o > 0.05) { g.globalAlpha = o; g.fillStyle = '#ffe9bd'; g.font = '700 ' + Math.round(s * 0.52) + "px 'Courier New', monospace"; g.fillText(result.p + ' × ' + result.q, 0, s * 1.35); } g.restore();
+  }
+
+  // ---------- Controls ----------
+  $('locks').innerHTML = LOCKS.map(function(n) { return '<button data-n="' + n + '">' + n + '</button>'; }).join('');
+  $('locks').addEventListener('click', function(e) { var n = +e.target.dataset.n; if (n) start(n, guess(n)); });
+  $('go').addEventListener('click', pick); $('new').addEventListener('click', function() { start(S.N, guess(S.N, S.a)); }); $('bits').addEventListener('input', scale);
+  var held = false;
+  function grab(e) { var b = canvas.getBoundingClientRect(), a = Math.atan2(e.clientX - b.left - W / 2, -(e.clientY - b.top - H / 2)); touched = true; dial = ((a / TAU + 1) % 1) * S.Q; }
+  function idle() { return phase === 'free' || phase === 'done'; }
+  canvas.addEventListener('pointerdown', function(e) { if (!idle()) return; held = true; canvas.setPointerCapture(e.pointerId); grab(e); });
+  canvas.addEventListener('pointermove', function(e) { if (held && idle()) grab(e); });
+  ['pointerup', 'pointercancel'].forEach(function(n) { canvas.addEventListener(n, function() { held = false; dial = Math.round(dial) % S.Q; }); });
+  canvas.addEventListener('keydown', function(e) { var d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: S.Q / 32, PageDown: -S.Q / 32 }[e.key]; if (!d || !idle()) return; e.preventDefault(); touched = true; dial = (Math.round(dial) + d + S.Q) % S.Q; });
+  $('copy').addEventListener('click', function() { var b = this; function done(s) { b.textContent = s; setTimeout(function() { b.textContent = 'Copy'; }, 1600); } function mark() { var r = document.createRange(); r.selectNodeContents($('mat')); getSelection().removeAllRanges(); getSelection().addRange(r); done('Selected'); } if (navigator.clipboard) navigator.clipboard.writeText($('mat').textContent).then(function() { done('Copied'); }, mark); else mark(); });
+  $('save').addEventListener('click', function() { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('mat').textContent], { type: 'text/plain' })); a.download = 'quantum_lockpick.m'; a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000); });
+  window.lockpick = { start: start, state: function() { return S; }, result: function() { return result; }, phase: function() { return phase; }, simulate: simulate, look: look, finish: finish, guess: guess, set: function(c) { touched = true; dial = c; } };
+  start(55, 3); dial = 180; scale(); setInterval(draw, 1000 / 60);
+})();
+</script>
+</body>
+</html>

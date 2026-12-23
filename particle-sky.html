@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Particle Sky</title>
+<meta name="description" content="A night sky of 232 measured particles. Tap one to hear it, or let time run and see which survive.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Generative Art">
+<meta property="og:title" content="Particle Sky">
+<meta property="og:description" content="A night sky of 232 measured particles. Tap one to hear it, or let time run and see which survive.">
+<meta property="og:url" content="https://madmartigan1.github.io/generative-art/particle-sky.html">
+<meta property="og:image" content="https://madmartigan1.github.io/generative-art/previews/particle-sky.jpg">
+<meta property="og:image:width" content="1000">
+<meta property="og:image:height" content="625">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #000; color: #b9d8d1; font: 14px/1.55 'Courier New', monospace;
+    display: grid; grid-template-columns: minmax(0, 1fr) 392px; overflow: hidden;
+  }
+  #stage { position: relative; min-width: 0; min-height: 0; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #c.hit { cursor: pointer; }
+  #c:focus-visible { outline: 1px solid #64dcc8; outline-offset: -3px; }
+  #clock { position: absolute; left: 24px; top: 14px; right: 24px; text-align: center; pointer-events: none; color: #93b8b0; }
+  #fail { position: absolute; inset: 0; display: none; place-content: center; padding: 32px; text-align: center; background: #000; }
+  aside { overflow-y: auto; padding: 24px 26px 40px; border-left: 1px solid rgba(0,200,160,0.18); background: #030807; }
+  a { color: #64dcc8; text-underline-offset: 3px; }
+  h1 { font-size: 25px; line-height: 1.2; color: #e2fff8; margin: 14px 0 6px; }
+  aside p { margin-bottom: 12px; }
+  .note { color: #93b8b0; }
+  button { font: inherit; color: inherit; background: none; cursor: pointer; padding: 8px 6px; border: 1px solid rgba(0,200,160,0.35); border-radius: 7px; }
+  button:hover { background: rgba(0,200,160,0.1); }
+  button[aria-pressed="true"] { background: rgba(0,200,160,0.2); color: #e2fff8; border-color: #64dcc8; }
+  button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #64dcc8; outline-offset: 2px; }
+  fieldset { border: 0; margin-top: 14px; min-width: 0; }
+  legend, .ctl label { color: #b9d8d1; margin-bottom: 5px; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; min-width: 0; }
+  .ctl { margin-top: 14px; }
+  .ctl label { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+  output { color: #e2fff8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; height: 28px; accent-color: #64dcc8; cursor: pointer; display: block; }
+  .wrap { flex-wrap: wrap; } .wrap button { flex: 1 1 42%; }
+  .main { background: #64dcc8; color: #00201b; border-color: #64dcc8; font-weight: 700; }
+  .main:hover { background: #8cebda; }
+  .eq { font: italic 21px/1.6 Cambria, 'Times New Roman', serif; color: #ffd58a; margin-bottom: 8px; }
+  .eq sup { font-size: 0.66em; line-height: 0; }
+  .card { margin: 16px 0; padding: 14px 16px 4px; border: 1px solid rgba(0,200,160,0.22); border-radius: 7px; min-height: 226px; }
+  h2 { font-size: 19px; line-height: 1.3; color: #e2fff8; margin-bottom: 8px; } sub { font-size: 0.7em; line-height: 0; }
+  #read div { display: flex; justify-content: space-between; gap: 14px; } #read dt { color: #93b8b0; } #read dd { color: #e2fff8; text-align: right; }
+  #s-note { margin-top: 10px; }
+  #fam i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; } #fam button[aria-pressed="false"] i { opacity: 0.25; } #fam button { text-align: left; padding-left: 12px; white-space: nowrap; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: #64dcc8; }
+  pre { margin: 10px 0; padding: 12px; max-height: 240px; overflow: auto; background: #000; border: 1px solid rgba(0,200,160,0.18); border-radius: 7px; font: 12.5px/1.5 'Courier New', monospace; }
+  details .note { margin-top: 10px; }
+  @media (max-width: 860px) {
+    body { display: block; overflow: auto; }
+    #stage { height: 56vh; height: 56svh; }
+    #clock { left: 74px; top: 8px; right: 12px; font-size: 13px; }
+    aside { border-left: 0; border-top: 1px solid rgba(0,200,160,0.18); padding: 18px 18px 40px; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="Map of particles. Height is mass, left to right is lifetime. Use the arrow keys to move between particles, Enter to hear one, plus and minus to zoom."></canvas>
+  <p id="clock" aria-live="off"></p>
+</div>
+<aside>
+  <a href="index.html">All pieces</a>
+  <h1>Particle Sky</h1>
+  <p>Each star is a kind of particle that physicists have measured. Heavier ones sit higher. Longer-lived ones sit further right.</p>
+  <div class="row"><button id="run" class="main">Let time run</button><button id="snd" aria-pressed="true">Sound on</button></div>
+  <div class="card" aria-live="polite"><h2 id="s-name"></h2><dl id="read"></dl><p id="s-note"></p></div>
+  <fieldset><legend>Show</legend><div class="row wrap" id="fam"></div></fieldset>
+  <div class="row" style="margin-top:12px"><button id="crowd">Zoom into the crowd</button><button id="all">Whole sky</button></div>
+
+  <div class="eq">&tau; = &#295; / &Gamma;</div>
+  <p>Most of these die too fast for any clock. But a short life blurs a particle&rsquo;s mass, and that blur, its width &Gamma;, can be measured. Divide Planck&rsquo;s constant &#295; by the width and you get the lifetime &tau;.</p>
+  <p>When you let time run, each star goes out at its average lifetime. Real particles don&rsquo;t keep appointments: some go sooner, some later.</p>
+  <p class="note">Both scales are stretched where the sky is crowded, so follow the labels rather than the distances. Particles on the far left have no lifetime in the table: some have only a limit, and quarks are never seen alone. Antiparticles are not drawn, and neither are some newer finds that the table leaves out.</p>
+  <p class="note">Data: F. Takahashi et al. (<a href="https://pdg.lbl.gov/2026/tables/contents_tables.html" target="_blank" rel="noopener">Particle Data Group</a>), <a href="https://doi.org/10.1142/S0217751X26300115" target="_blank" rel="noopener">Int. J. Mod. Phys. A 41, 2630011 (2026)</a>. From their <a href="https://pdg.lbl.gov/2026/mcdata/mass_width_2026.txt" target="_blank" rel="noopener">table of masses and widths</a>, used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Lifetimes, colors, sounds and descriptions were added here.</p>
+  <details><summary>Plot it in MATLAB <span class="note">(AI-generated code - tested in GNU Octave)</span></summary>
+    <pre id="mat" tabindex="0"></pre>
+    <div class="row"><button id="copy">Copy</button><button id="save">Save .m file</button></div>
+    <p class="note">Checked with <a href="https://octave.org/" target="_blank" rel="noopener">GNU Octave</a> 11.3, the free, open-source program that runs MATLAB-style code. All the lifetimes matched this page. Not yet run in MATLAB itself.</p>
+  </details>
+</aside>
+<script>
+(function() {
+  'use strict';
+  // Particle Data Group 2026, CC BY 4.0. family;name;charges;mass in GeV;width in GeV (blank where the table is blank)
+  var DATA = '0;g;0;0.0;0.0|0;gamma;0;0.0;0.0|0;W;+;80.362;2.14|0;Z;0;91.1879;2.4955|0;H;0;125.13;0.003|1;e;-;0.00051099895069;0.0|1;nu(e);0;;|1;mu;-;0.1056583755;2.9959836e-19|1;nu(mu);0;;|1;tau;-;1.77693;2.267e-12|1;nu(tau);0;;|2;u;+2/3;0.00216;|2;d;-1/3;0.0047;|2;s;-1/3;0.0929;|2;c;+2/3;1.273;|2;b;-1/3;4.186;|2;t;+2/3;172.6;1.42|3;pi;+;0.13957039;2.5284e-17|3;pi;0;0.1349768;7.81e-09|3;eta;0;0.547862;1.31e-06|3;f(0)(500);0;0.6;0.45|3;rho(770);0;0.77526;0.1474|3;rho(770);+;0.77511;0.1491|3;omega(782);0;0.78266;0.00868|3;eta\'(958);0;0.95778;0.000188|3;f(0)(980);0;0.99;0.06|3;a(0)(980);0,+;0.98;0.075|3;phi(1020);0;1.01946;0.004249|3;h(1)(1170);0;1.166;0.375|3;b(1)(1235);0,+;1.2295;0.142|3;a(1)(1260);0,+;1.23;0.42|3;f(2)(1270);0;1.2754;0.1866|3;f(1)(1285);0;1.2818;0.023|3;eta(1295);0;1.294;0.055|3;pi(1300);0,+;1.3;0.4|3;a(2)(1320);0,+;1.3182;0.107|3;f(0)(1370);0;1.35;0.35|3;eta(1405);0;1.408;0.0498|3;h(1)(1415);0;1.409;0.078|3;f(1)(1420);0;1.4277;0.0554|3;omega(1420);0;1.41;0.29|3;a(0)(1450);0,+;1.439;0.258|3;rho(1450);0,+;1.465;0.4|3;eta(1475);0;1.476;0.096|3;f(0)(1500);0;1.522;0.108|3;f(2)\'(1525);0;1.5173;0.072|3;f(2)(1565);0;1.571;0.133|3;pi(1)(1600);0,+;1.645;0.37|3;a(1)(1640);0,+;1.655;0.25|3;eta(2)(1645);0;1.617;0.181|3;omega(1650);0;1.67;0.15|3;omega(3)(1670);0;1.667;0.168|3;pi(2)(1670);0,+;1.6706;0.258|3;phi(1680);0;1.68;0.15|3;rho(3)(1690);0,+;1.6888;0.161|3;rho(1700);0,+;1.72;0.25|3;a(2)(1700);0,+;1.706;0.38|3;f(0)(1710);0;1.723;0.149|3;pi(1800);0,+;1.81;0.215|3;phi(3)(1850);0;1.854;0.087|3;eta(2)(1870);0;1.842;0.225|3;f(2)(1950);0;1.936;0.464|3;a(4)(1970);0,+;1.967;0.324|3;f(2)(2010);0;2.01;0.2|3;f(0)(2020);0;1.982;0.44|3;f(4)(2050);0;2.018;0.237|3;f(2)(2150);0;2.157;0.152|3;f(2)(2300);0;2.297;0.15|3;f(2)(2340);0;2.346;0.331|3;K;+;0.493677;5.317e-17|3;K;0;0.497611;|3;K(S);0;0.497611;7.3508e-15|3;K(L);0;0.497611;1.287e-17|3;K(0)*(700);0,+;0.838;0.463|3;K*(892);0;0.89556;0.0471|3;K*(892);+;0.89188;0.0485|3;K(1)(1270);0,+;1.256;0.09|3;K(1)(1400);0,+;1.403;0.174|3;K*(1410);0,+;1.414;0.232|3;K(0)*(1430);0,+;1.43;0.27|3;K(2)*(1430);0;1.4324;0.109|3;K(2)*(1430);+;1.4273;0.1|3;K(1)(1650);0,+;1.65;0.15|3;K*(1680);0,+;1.718;0.32|3;K(2)(1770);0,+;1.773;0.186|3;K(3)*(1780);0,+;1.779;0.161|3;K(2)(1820);0,+;1.819;0.264|3;K(0)*(1950);0,+;1.957;0.17|3;K(2)*(1980);0,+;1.99;0.348|3;K(4)*(2045);0,+;2.048;0.199|3;D;+;1.86966;6.37e-13|3;D;0;1.86484;1.604e-12|3;D*(2007);0;2.00686;|3;D*(2010);+;2.01027;8.34e-05|3;D(0)*(2300);0,+;2.343;0.229|3;D(1)(2420);0,+;2.4221;0.0313|3;D(1)(2430);0;2.412;0.314|3;D(2)*(2460);0,+;2.4611;0.0473|3;D(s);+;1.96835;1.313e-12|3;D(s)*;+;2.1122;|3;D(s0)*(2317);+;2.3178;|3;D(s1)(2460);+;2.4595;|3;D(s1)(2536);+;2.53512;0.00092|3;D(s2)*(2573);+;2.5691;0.0169|3;B;+;5.27941;4.021e-13|3;B;0;5.27972;4.355e-13|3;B*;0,+;5.32475;|3;B(2)*(5747);0;5.7396;0.0242|3;B(2)*(5747);+;5.7373;0.02|3;B(s);0;5.36693;4.345e-13|3;B(s)*;0;5.4154;|3;B(s2)*(5840);0;5.83988;0.00149|3;B(c);+;6.27447;1.291e-12|3;eta(c)(1S);0;2.98409;0.03|3;J/psi(1S);0;3.0969;9.26e-05|3;chi(c0)(1P);0;3.4155;0.0124|3;chi(c1)(1P);0;3.51067;0.00082|3;h(c)(1P);0;3.52537;0.00078|3;chi(c2)(1P);0;3.55617;0.00194|3;eta(c)(2S);0;3.6378;0.0116|3;psi(2S);0;3.686097;0.000293|3;psi(3770);0;3.7737;0.0272|3;chi(c2)(3930);0;3.9225;0.0352|3;psi(4040);0;4.04;0.085|3;psi(4160);0;4.191;0.069|3;psi(4415);0;4.415;0.11|3;eta(b)(1S);0;9.3987;0.01|3;Upsilon(1S);0;9.4604;5.4e-05|3;chi(b0)(1P);0;9.8594;|3;chi(b1)(1P);0;9.8928;|3;h(b)(1P);0;9.8993;|3;chi(b2)(1P);0;9.9122;|3;Upsilon(2S);0;10.0234;3.2e-05|3;Upsilon(2)(1D);0;10.1637;|3;chi(b0)(2P);0;10.2325;|3;chi(b1)(2P);0;10.2555;|3;h(b)(2P);0;10.2598;|3;chi(b2)(2P);0;10.2686;|3;Upsilon(3S);0;10.3551;2.03e-05|3;chi(b1)(3P);0;10.5134;|3;chi(b2)(3P);0;10.524;|3;Upsilon(4S);0;10.5794;0.0205|3;Upsilon(10860);0;10.8852;0.037|3;Upsilon(11020);0;11.0;0.024|4;p;+;0.93827208943;0.0|4;n;0;0.9395654219;7.494e-28|4;N(1440);0,+;1.44;0.35|4;N(1520);0,+;1.515;0.11|4;N(1535);0,+;1.53;0.15|4;N(1650);0,+;1.65;0.125|4;N(1675);0,+;1.675;0.145|4;N(1680);0,+;1.685;0.12|4;N(1700);0,+;1.72;0.2|4;N(1710);0,+;1.71;0.14|4;N(1720);0,+;1.72;0.25|4;N(2190);0,+;2.18;0.4|4;Delta(1232);-,0,+,++;1.232;0.117|4;Delta(1600);-,0,+,++;1.57;0.25|4;Delta(1620);-,0,+,++;1.61;0.13|4;Delta(1700);-,0,+,++;1.71;0.3|4;Delta(1900);-,0,+,++;1.86;0.25|4;Delta(1905);-,0,+,++;1.88;0.33|4;Delta(1910);-,0,+,++;1.9;0.3|4;Delta(1920);-,0,+,++;1.92;0.3|4;Delta(1930);-,0,+,++;1.95;0.3|4;Delta(1950);-,0,+,++;1.93;0.28|4;Lambda;0;1.115683;2.515e-15|4;Lambda(1405);0;1.4051;0.0505|4;Lambda(1520);0;1.519;0.016|4;Lambda(1600);0;1.6;0.2|4;Lambda(1670);0;1.674;0.03|4;Lambda(1690);0;1.69;0.07|4;Lambda(1800);0;1.8;0.2|4;Lambda(1810);0;1.79;0.11|4;Lambda(1820);0;1.82;0.08|4;Lambda(1830);0;1.825;0.09|4;Lambda(1890);0;1.89;0.12|4;Lambda(2100);0;2.1;0.2|4;Lambda(2110);0;2.09;0.25|4;Sigma;+;1.18937;8.209e-15|4;Sigma;0;1.192642;8.9e-06|4;Sigma;-;1.197449;4.45e-15|4;Sigma(1385);-;1.3872;0.0394|4;Sigma(1385);0;1.3838;0.044|4;Sigma(1385);+;1.38283;0.0362|4;Sigma(1660);-,0,+;1.66;0.2|4;Sigma(1670);-,0,+;1.675;0.07|4;Sigma(1750);-,0,+;1.75;0.15|4;Sigma(1775);-,0,+;1.775;0.12|4;Sigma(1910);-,0,+;1.91;0.22|4;Sigma(1915);-,0,+;1.915;0.12|4;Sigma(2030);-,0,+;2.03;0.18|4;Xi;0;1.31486;2.27e-15|4;Xi;-;1.32171;4.02e-15|4;Xi(1530);-;1.535;0.0099|4;Xi(1530);0;1.5318;0.0091|4;Xi(1690);-,0;1.69;0.02|4;Xi(1820);-,0;1.823;0.024|4;Xi(1950);-,0;1.95;0.06|4;Xi(2030);-,0;2.025;0.02|4;Omega;-;1.67245;8.02e-15|4;Omega(2250);-;2.252;0.055|4;Lambda(c);+;2.28646;3.248e-12|4;Lambda(c)(2595);+;2.59225;0.0026|4;Lambda(c)(2625);+;2.628;|4;Lambda(c)(2880);+;2.88163;0.0056|4;Sigma(c)(2455);0;2.45375;0.00183|4;Sigma(c)(2455);+;2.45265;0.0023|4;Sigma(c)(2455);++;2.45397;0.00189|4;Sigma(c)(2520);0;2.51848;0.0153|4;Sigma(c)(2520);+;2.5174;0.0172|4;Sigma(c)(2520);++;2.51841;0.01478|4;Xi(c);+;2.46779;1.453e-12|4;Xi(c);0;2.4705;4.39e-12|4;Xi(c)\';+;2.5783;|4;Xi(c)\';0;2.5788;|4;Xi(c)(2645);0;2.64624;0.00235|4;Xi(c)(2645);+;2.64517;0.00214|4;Xi(c)(2790);0;2.794;0.01|4;Xi(c)(2790);+;2.792;0.0089|4;Xi(c)(2815);0;2.81985;0.00254|4;Xi(c)(2815);+;2.8166;0.00215|4;Omega(c);0;2.6953;2.41e-12|4;Omega(c)(2770);0;2.766;|4;Lambda(b);0;5.61957;4.493e-13|4;Sigma(b);-;5.81564;0.0053|4;Sigma(b);+;5.81056;0.005|4;Sigma(b)*;-;5.83474;0.0104|4;Sigma(b)*;+;5.83032;0.0094|4;Xi(b);-;5.797;4.18e-13|4;Xi(b);0;5.7917;4.47e-13|4;Omega(b);-;6.0458;4e-13';
+  var HBAR = 6.582119569e-25;                                // GeV seconds
+  var FAM = [['Bosons', '#ffd166'], ['Leptons', '#6bffb8'], ['Quarks', '#ff6b57'], ['Mesons', '#6ea8ff'], ['Baryons', '#e08bff']], ONE = ['Boson', 'Lepton', 'Quark', 'Meson', 'Baryon'];
+  var $ = function(id) { return document.getElementById(id); }, calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function log10(x) { return Math.log(x) / Math.LN10; }
+
+  // ---------- Particles ----------
+  var GREEK = { gamma: 'γ', nu: 'ν', mu: 'μ', tau: 'τ', pi: 'π', eta: 'η', rho: 'ρ', omega: 'ω', phi: 'φ', psi: 'ψ', chi: 'χ', Upsilon: 'Υ', Delta: 'Δ', Lambda: 'Λ', Sigma: 'Σ', Xi: 'Ξ', Omega: 'Ω' };
+  var FULL = { g: 'Gluon', gamma: 'Photon', W: 'W boson', Z: 'Z boson', H: 'Higgs boson', e: 'Electron', 'nu(e)': 'Electron neutrino', mu: 'Muon', 'nu(mu)': 'Muon neutrino', tau: 'Tau', 'nu(tau)': 'Tau neutrino', u: 'Up quark', d: 'Down quark', s: 'Strange quark', c: 'Charm quark', b: 'Bottom quark', t: 'Top quark', p: 'Proton', n: 'Neutron' };
+  var NOTE = {
+    g: 'Holds quarks together. Has no mass, but is only ever found inside other particles.', gamma: 'Light itself. A photon that nothing absorbs can cross the whole universe.', W: 'Lets one kind of particle turn into another. It is why the Sun can shine.', Z: 'The peak in the Particle Collider’s two-muon chart.', H: 'Found in 2012. Its width here is worked out indirectly, because it is too narrow to see head on.',
+    e: 'The lightest charged particle, so there is nothing for it to turn into. It lasts.', 'nu(e)': 'Trillions pass through you every second. Its mass is too small to have been measured yet.', 'nu(mu)': 'It can change into the other two kinds as it flies.', 'nu(tau)': 'The hardest of the three to catch. First seen in 2000.', mu: 'Like an electron, but about 207 times heavier. Muons made high in the air rain down on you all day.', tau: 'The heaviest lepton, and the only one that can break into quarks.',
+    u: 'Two of these and a down quark make a proton.', d: 'Two of these and an up quark make a neutron.', s: 'Named for the oddly long lives of the particles that contain it.', c: 'Found in 1974, inside the J/ψ.', b: 'Weighs more than four protons.', t: 'The heaviest known elementary particle. It dies before it can join up with anything.',
+    p: 'Nobody has ever seen one decay, and experiments have watched enormous tanks of water for decades.', n: 'Alone, it lasts about fifteen minutes. Inside a stable atom it can last forever.', 'J/psi(1S)': 'Two teams found it at the same time in 1974, and each gave it a name. It kept both.', 'pi+': 'Made when cosmic rays hit the air. It usually turns into a muon.', 'K+': 'The particle that made physicists invent the word “strangeness”.', 'Omega-': 'Predicted from a gap in a pattern, then found in 1964.', 'Upsilon(1S)0': 'A bottom quark circling its own antiparticle.', 'Lambda0': 'Like a neutron with one quark swapped for a strange one.', 'Delta(1232)': 'A proton or neutron, briefly excited.'
+  };
+  var STAR = ['gamma', 'g', 'W', 'Z', 'H', 'e', 'mu', 'tau', 't', 'p', 'n', 'pi+', 'pi0', 'K+', 'J/psi(1S)', 'Upsilon(1S)', 'Lambda0', 'Omega-', 'K(L)', 'B+', 'nu(e)'];
+  function parts(n) {                                        // chi(c1)(1P) becomes base χ, subscript c1, rest (1P)
+    var m = /^([A-Za-z\/]+)(?:\((\d|[scbSL]\d?|e|mu|tau)\))?(.*)$/.exec(n), b = m[1].split('/').map(function(x) { return GREEK[x] || x; }).join('/');
+    return [b, m[2] ? GREEK[m[2]] || m[2] : '', m[3]];
+  }
+  var LT = [[-25, 0], [-24.4, 0.05], [-22, 0.42], [-19, 0.55], [-5, 0.9], [4, 1]], MA = [[-3.4, 0], [-1, 0.16], [0, 0.32], [0.55, 0.72], [1.1, 0.88], [2.35, 1]];
+  function warp(T, v) { v = clamp(v, T[0][0], T[T.length - 1][0]); for (var i = 1; i < T.length; i++) if (v <= T[i][0]) return T[i - 1][1] + (v - T[i - 1][0]) / (T[i][0] - T[i - 1][0]) * (T[i][1] - T[i - 1][1]); }
+  function X(l) { return 0.11 + 0.7 * warp(LT, l); }
+  function Y(m) { return 0.15 + 0.82 * warp(MA, m); }
+  var P = DATA.split('|').map(function(r, i) {
+    var a = r.split(';'), o = { i: i, f: +a[0], raw: a[1], q: a[2], m: a[3] === '' ? null : +a[3], w: a[4] === '' ? null : +a[4], out: 0, hot: 0 };
+    var key = o.raw + o.q; o.note = NOTE[o.raw] || NOTE[key] || ''; o.star = STAR.indexOf(o.raw) >= 0 || STAR.indexOf(key) >= 0; o.p = parts(o.raw);
+    o.nu = o.f === 1 && o.m === null; o.t = o.nu || o.w === 0 ? Infinity : o.w === null ? null : HBAR / o.w;
+    o.x = o.t === null ? 0.012 + 0.06 * ((i * 0.618) % 1) : o.t === Infinity ? 0.9 : X(log10(o.t)); o.y = o.m ? Y(log10(o.m)) : 0.03;
+    return o;
+  });
+  P.filter(function(o) { return o.t === Infinity && !o.m; }).forEach(function(o) { o.y = o.nu ? 0.018 : o.raw === 'g' ? 0.1 : 0.059; if (o.nu) o.x = 0.9 + 0.035 * (o.i - 6) / 2; });
+  P.forEach(function(o) { o.size = o.t === null ? 2.2 : o.t === Infinity ? 5 : 2.2 + 2.3 * clamp((log10(o.t) + 24) / 24, 0, 1); });
+  function stays(o) { return o.t === Infinity || o.raw === 'u' || o.raw === 'd'; }
+
+  // ---------- Words ----------
+  var SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+  function sup(n) { return String(n).split('').map(function(c) { return SUP[c]; }).join(''); }
+  function num(x) { return String(+x.toPrecision(3)); }
+  function sci(x) { var e = Math.floor(log10(x) + 1e-9), m = num(x / Math.pow(10, e)); if (m === '10') { m = '1'; e++; } return m + ' × 10' + sup(e); }
+  function mass(o) { return o.nu ? 'Too small to measure so far' : o.m === 0 ? 'None' : o.m < 0.001 ? num(o.m * 1e6) + ' keV' : o.m < 1 ? num(o.m * 1000) + ' MeV' : num(o.m) + ' GeV'; }
+  function life(o) { return o.t === Infinity ? (o.raw === 'g' ? 'No decay, but never seen alone' : 'Never seen to decay') : o.t === null ? (o.f === 2 ? 'Never seen alone' : 'Not listed') : o.t > 60 ? num(o.t / 60) + ' minutes' : o.t > 1e-9 && o.t < 1e-3 ? (o.t > 1e-6 ? num(o.t * 1e6) + ' millionths of a second' : num(o.t * 1e9) + ' billionths of a second') : sci(o.t) + ' seconds'; }
+  function charge(q) { return q.split(',').map(function(c) { return { '0': '0', '+': '+1', '-': '−1', '++': '+2' }[c] || c.replace('-', '−'); }).join(', '); }
+  function html(o) { return o.p[0] + (o.p[1] ? '<sub>' + o.p[1] + '</sub>' : '') + o.p[2]; }
+
+  // ---------- Sound: heavier is lower, shorter-lived fades sooner ----------
+  var audio = null, master = null, sound = true, lastNote = 0;
+  function pitch(o) { return o.m ? 1400 * Math.pow(70 / 1400, clamp((log10(o.m) + 3.4) / 5.7, 0, 1)) : 1760; }
+  function ring(o) { return o.t === null ? 0.5 : o.t === Infinity ? 4.5 : 0.18 + 2.8 * clamp((log10(o.t) + 25) / 28, 0, 1); }
+  function play(o, vol) {
+    if (!sound) return; var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    if (!audio) { audio = new A(); master = audio.createDynamicsCompressor(); master.connect(audio.destination); } if (audio.state === 'suspended') audio.resume();
+    var t = audio.currentTime + 0.01, d = ring(o), f = pitch(o);
+    [[1, 1], [2, 0.35], [3.01, 0.12]].forEach(function(h) { var s = audio.createOscillator(), g = audio.createGain(); s.frequency.value = f * h[0]; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * h[1], t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.02 + d / h[0]); s.connect(g); g.connect(master); s.start(t); s.stop(t + 0.05 + d); });
+  }
+
+  // ---------- Drawing ----------
+  var canvas = $('c'), g = canvas.getContext('2d'), W = 1, H = 1, ratio = 1, view = { k: 1, x: 0, y: 0 }, goal = null, on = [1, 1, 1, 1, 1], sel = null, over = null, clock = null, T0 = -25, T1 = 4, glow = FAM.map(function(f) {
+    var c = document.createElement('canvas'), x, r; c.width = c.height = 64; x = c.getContext('2d'); r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.13, f[1]); r.addColorStop(0.3, f[1] + '55'); r.addColorStop(1, f[1] + '00'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return c;
+  });
+  function pad() { return W < 560 ? { l: 46, r: 8, t: 40, b: 44 } : { l: 74, r: 18, t: 46, b: 56 }; }
+  function sx(x) { var p = pad(); return p.l + (x - view.x) * view.k * (W - p.l - p.r); }
+  function sy(y) { var p = pad(); return H - p.b - (y - view.y) * view.k * (H - p.t - p.b); }
+  function hold() { view.k = clamp(view.k, 1, 14); view.x = clamp(view.x, 0, 1 - 1 / view.k); view.y = clamp(view.y, 0, 1 - 1 / view.k); }
+  function text(o, x, y, px) {                               // returns its width; draws when x is a number
+    var a = px + "px 'Courier New', monospace", b = Math.round(px * 0.74) + "px 'Courier New', monospace", w = 0, q = o.q.indexOf(',') < 0 && !/\d\//.test(o.q) && (o.q !== '0' || !/\(/.test(o.raw)) ? o.q.replace(/-/g, '−') : '', name = o.star && FULL[o.raw] ? (o.nu && o !== sel && o !== over ? 'Neutrinos' : FULL[o.raw]) : '';
+    [[name || o.p[0], a, 0], [name ? '' : o.p[1], b, 3], [name ? '' : o.p[2], a, 0], [FULL[o.raw] ? '' : q, b, -5]].forEach(function(s) { if (!s[0]) return; g.font = s[1]; if (x !== null) g.fillText(s[0], x + w, y + s[2]); w += g.measureText(s[0]).width; });
+    return w;
+  }
+  var XT = [[-24, 1], [-23, 0], [-22, 1], [-21, 0], [-20, 0], [-18, 0], [-16, 1], [-12, 0], [-10, 1], [-6, 0], [-4, 0], [0, 1]], YT = [[-3, '1 MeV'], [-2, '10 MeV'], [-1, '100 MeV'], [0, '1 GeV'], [Math.log(2) / Math.LN10, '2 GeV'], [Math.log(5) / Math.LN10, '5 GeV'], [1, '10 GeV'], [2, '100 GeV']];
+  function axes() {
+    var p = pad(), small = W < 560, fs = small ? 11 : 12, lastX = -1e9; g.font = fs + "px 'Courier New', monospace"; g.lineWidth = 1; g.strokeStyle = 'rgba(100,220,200,0.10)';
+    g.save(); g.beginPath(); g.rect(p.l, 0, W - p.l - p.r, H - p.b); g.clip(); g.beginPath();
+    XT.forEach(function(t) { var x = sx(X(t[0])); g.moveTo(x, 0); g.lineTo(x, H - p.b); }); YT.forEach(function(t) { var y = sy(Y(t[0])); g.moveTo(p.l, y); g.lineTo(W, y); }); g.stroke();
+    g.fillStyle = 'rgba(100,220,200,0.045)'; g.fillRect(sx(-0.05), 0, sx(0.09) - sx(-0.05), H); g.fillRect(sx(0.85), 0, sx(1.05) - sx(0.85), H); g.restore();
+    g.fillStyle = '#93b8b0'; g.textAlign = 'center';
+    function put(s, x, force, e) { var w = g.measureText(s).width / 2; if (x - w < p.l - 30 || x + w > W - 2 || (!force && x - w < lastX + 10)) return; if (e) { var f = g.font; g.fillText('10', x - 11, H - p.b + 18); g.font = "10px 'Courier New', monospace"; g.fillText(String(e).replace('-', '−'), x + 5, H - p.b + 12); g.font = f; g.fillText('s', x + 20, H - p.b + 18); } else g.fillText(s, x, H - p.b + 18); lastX = x + w; }
+    put(small ? 'none' : 'not listed', sx(0.045), true); XT.forEach(function(t) { if (t[1] || view.k > 1.6) { var s = t[0] ? '10' + sup(t[0]) + ' s' : '1 s', x = sx(X(t[0])); if (x > p.l && x + g.measureText(s).width / 2 < sx(0.85) - 8) put(s, x, false, t[0]); } }); put('forever', sx(0.925));
+    g.fillText('Lifetime →', p.l + (W - p.l - p.r) / 2, H - 8); g.textAlign = 'right';
+    YT.forEach(function(t) { var y = sy(Y(t[0])); if (y > 34 && y < H - p.b - 4) g.fillText(small ? t[1].replace('00 MeV', '00M').replace(' MeV', 'M').replace(' GeV', 'G') : t[1], p.l - 7, y + 4); });
+    var y0 = sy(0.059); if (y0 < H - p.b + 2) g.fillText('~0', p.l - 7, y0 + 4); g.textAlign = 'left'; g.fillText('Mass ↑', 6, 16);
+  }
+  var last = performance.now();
+  function draw() {
+    var now = performance.now(), dt = Math.min((now - last) / 1000, 0.1); last = now; if (document.hidden) return;
+    ratio = Math.min(window.devicePixelRatio || 1, 2); W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return;
+    if (canvas.width !== Math.round(W * ratio) || canvas.height !== Math.round(H * ratio)) { canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio); }
+    if (goal) { var q = calm ? 1 : 1 - Math.exp(-dt * 5); ['k', 'x', 'y'].forEach(function(n) { view[n] += (goal[n] - view[n]) * q; }); if (Math.abs(view.k - goal.k) < 0.002) { view = goal; goal = null; } }
+    if (clock !== null && clock < T1) { var was = clock; clock = Math.min(T1, clock + dt * (clock < -22 ? 0.55 : clock < -19 ? 1.1 : 2.4)); tick(was); }
+    g.setTransform(ratio, 0, 0, ratio, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); axes();
+    var p = pad(), boxes = []; g.save(); g.beginPath(); g.rect(p.l, 0, W - p.l, H - p.b); g.clip();
+    if (clock !== null && clock < T1) { var cx = sx(X(clock)), gr = g.createLinearGradient(cx - 90, 0, cx, 0); gr.addColorStop(0, 'rgba(255,214,138,0)'); gr.addColorStop(1, 'rgba(255,214,138,0.16)'); g.fillStyle = gr; g.fillRect(cx - 90, 0, 90, H); g.fillStyle = 'rgba(255,224,160,0.75)'; g.fillRect(cx, 0, 1.2, H); }
+    g.globalCompositeOperation = 'lighter';
+    P.forEach(function(o) {
+      var dead = clock !== null && !stays(o) && (o.t === null || log10(o.t) <= clock); o.out += ((dead ? 1 : 0) - o.out) * (1 - Math.exp(-dt * 2.6)); o.hot *= Math.exp(-dt * 2.4); if (!on[o.f]) return;
+      var x = sx(o.x), y = sy(o.y); if (x < p.l - 40 || x > W + 40 || y < -40 || y > H + 40) return;
+      var tw = calm ? 1 : 0.86 + 0.14 * Math.sin(now * 0.0016 * (1 + o.i % 7 * 0.13) + o.i * 2.4), r = o.size * (1 + 0.16 * (view.k - 1) / 2) * 3.4 * (1 + o.hot * 1.6) * (W < 560 ? 0.75 : 1);
+      g.globalAlpha = clamp((1 - o.out * 0.93) * tw * 0.95 + o.hot, 0, 1); g.drawImage(glow[o.f], x - r, y - r, r * 2, r * 2);
+    });
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    [sel, over].forEach(function(o, i) { if (!o || !on[o.f]) return; g.strokeStyle = i ? 'rgba(226,255,248,0.5)' : '#e2fff8'; g.lineWidth = 1.2; g.beginPath(); g.arc(sx(o.x), sy(o.y), o.size * 1.5 + 6, 0, 7); g.stroke(); });
+    [over, sel].concat(P.filter(function(o) { return o.star; }), view.k > 1.8 ? P : []).forEach(function(o, i) {
+      if (!o || !on[o.f] || (i === 1 && o === over)) return; var x = sx(o.x), y = sy(o.y); if (x < p.l || x > W || y < 0 || y > H - p.b) return;
+      var fs = W < 560 ? 11 : 12.5, w = text(o, null, 0, fs), lx = x + o.size + 7, ly = y + 4; if (lx + w > W - 4 || (o.t === Infinity && o.raw !== 'p')) lx = x - o.size - 7 - w;
+      if (i > 1 && boxes.some(function(b) { return lx < b[2] + 4 && lx + w > b[0] - 4 && ly - 10 < b[3] && ly + 5 > b[1]; })) { if (!o.star || view.k > 1.8) return; ly -= 13; if (boxes.some(function(b) { return lx < b[2] + 4 && lx + w > b[0] - 4 && ly - 10 < b[3] && ly + 5 > b[1]; })) return; }
+      boxes.push([lx, ly - 10, lx + w, ly + 5]); if (i < 2) { g.fillStyle = 'rgba(0,0,0,0.78)'; g.fillRect(lx - 3, ly - 12, w + 6, 18); }
+      g.globalAlpha = i < 2 ? 1 : 1 - o.out * 0.75; g.fillStyle = i < 2 ? '#fff' : '#cfe9e3'; text(o, lx, ly, fs); g.globalAlpha = 1;
+    });
+    g.restore();
+  }
+
+  // ---------- Time ----------
+  function tick(was) {
+    var now = performance.now(), n = 0, left = 0; P.forEach(function(o) { if (o.t === null || o.t === Infinity) return; var l = log10(o.t); if (l > was && l <= clock) { o.hot = 1; if (on[o.f] && !n && now - lastNote > 70) { play(o, 0.09); lastNote = now; n = 1; } } if (l > clock) left++; });
+    $('clock').textContent = clock >= T1 ? 'What is left makes up everything around you.' : (clock > 1.8 ? num(Math.pow(10, clock) / 60) + ' minutes' : clock > -1 ? num(Math.pow(10, clock)) + ' seconds' : '10' + sup(Math.floor(clock)) + ' seconds') + '. ' + (left + 9) + ' still shining.';
+    if (clock >= T1) {
+      $('run').textContent = 'Bring them back'; $('s-name').textContent = 'What is left'; $('read').innerHTML = '';
+      $('s-note').textContent = 'Electrons, protons, light, and three kinds of neutrino. The gluon and the up and down quarks survive too, tucked inside the protons. Neutrons last only inside atoms. That is nearly everything you have ever touched.'; sel = null; [0, 1, 4].forEach(function(f, i) { setTimeout(function() { var o = P.filter(function(o) { return o.raw === ['gamma', 'e', 'p'][i]; })[0]; o.hot = 0.8; play(o, 0.12); }, i * 260); });
+    }
+  }
+  $('run').addEventListener('click', function() {
+    if (clock !== null) { clock = null; this.textContent = 'Let time run'; $('clock').textContent = hint; if (!sel) pick(first, true); return; }
+    goal = { k: 1, x: 0, y: 0 }; clock = T0; this.textContent = 'Stop';
+  });
+
+  // ---------- Panel ----------
+  var hint = matchMedia('(pointer: coarse)').matches ? 'Tap a star. Pinch to zoom.' : 'Click a star. Scroll to zoom.', first = P.filter(function(o) { return o.raw === 'mu'; })[0]; $('clock').textContent = hint;
+  function pick(o, quiet) {
+    sel = o; $('s-name').innerHTML = FULL[o.raw] ? FULL[o.raw] : html(o);
+    $('read').innerHTML = [['Family', ONE[o.f]], ['Mass', mass(o)], ['Lifetime', life(o)], ['Charge', charge(o.q)]].map(function(r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join(''); $('s-note').textContent = o.note;
+    if (!quiet) { o.hot = 0.7; play(o, 0.22); }
+  }
+  $('fam').innerHTML = FAM.map(function(f, i) { return '<button data-f="' + i + '" aria-pressed="true"><i style="background:' + f[1] + '"></i>' + f[0] + ' ' + P.filter(function(o) { return o.f === i; }).length + '</button>'; }).join('');
+  $('fam').addEventListener('click', function(e) { var b = e.target.closest('button'); if (!b) return; var i = +b.dataset.f; on[i] = on[i] ? 0 : 1; b.setAttribute('aria-pressed', !!on[i]); });
+  $('snd').addEventListener('click', function() { sound = !sound; this.setAttribute('aria-pressed', sound); this.textContent = sound ? 'Sound on' : 'Sound off'; });
+  $('crowd').addEventListener('click', function() { goal = { k: 3, x: 0.13, y: 0.4 }; });
+  $('all').addEventListener('click', function() { goal = { k: 1, x: 0, y: 0 }; });
+
+  // ---------- MATLAB ----------
+  function matlab() {
+    return ['% Every particle in the Particle Data Group\'s 2026 table of masses and widths (CC BY 4.0)', '% F. Takahashi et al., Int. J. Mod. Phys. A 41, 2630011 (2026), https://pdg.lbl.gov/', '% Columns: family (1 force carrier, 2 lepton, 3 quark, 4 meson, 5 baryon), mass in GeV, width in GeV', '% NaN means not listed. Neutrino widths are set to 0, since none has been seen to decay.', 'P = ['].concat(P.map(function(o) { return '  ' + (o.f + 1) + ' ' + (o.m === null ? 'NaN' : o.m) + ' ' + (o.nu ? 0 : o.w === null ? 'NaN' : o.w) + '  % ' + o.raw + ' ' + o.q; }), ['];', '',
+      'hbar = 6.582119569e-25;         % GeV seconds', 'life = hbar ./ P(:,3);          % seconds; a width of 0 gives Inf', 'measured = isfinite(life) & P(:,2) > 0;', 'fprintf(\'%d entries, %d with a measured lifetime, %d that never decay\\n\', size(P,1), sum(measured), sum(isinf(life)))', '',
+      'names = {\'Force carriers\', \'Leptons\', \'Quarks\', \'Mesons\', \'Baryons\'};', 'colors = [1 .75 .2; .1 .8 .5; 1 .35 .3; .3 .55 1; .8 .4 1];', 'figure; used = [];', 'for f = 1:5', '  k = measured & P(:,1) == f;', '  if any(k), loglog(life(k), P(k,2), \'o\', \'MarkerFaceColor\', colors(f,:), \'MarkerEdgeColor\', \'none\'); used(end+1) = f; hold on, end', 'end',
+      'grid on; legend(names(used), \'Location\', \'southeast\')', 'xlabel(\'Lifetime (seconds)\'); ylabel(\'Mass (GeV)\')']).join('\n') + '\n';
+  }
+  $('mat').textContent = matlab();
+  $('copy').addEventListener('click', function() { var b = this; function done(s) { b.textContent = s; setTimeout(function() { b.textContent = 'Copy'; }, 1600); } function pickText() { var r = document.createRange(); r.selectNodeContents($('mat')); getSelection().removeAllRanges(); getSelection().addRange(r); done('Selected'); } if (navigator.clipboard) navigator.clipboard.writeText($('mat').textContent).then(function() { done('Copied'); }, pickText); else pickText(); });
+  $('save').addEventListener('click', function() { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('mat').textContent], { type: 'text/plain' })); a.download = 'particle_sky.m'; a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000); });
+
+  // ---------- Pointer and keys ----------
+  var ptr = new Map(), gap = 0, moved = 0;
+  function near(x, y, far) { var b = null, d = far * far; P.forEach(function(o) { if (!on[o.f]) return; var e = Math.pow(sx(o.x) - x, 2) + Math.pow(sy(o.y) - y, 2); if (e < d) { d = e; b = o; } }); return b; }
+  function at(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function zoom(f, x, y) { goal = null; var p = pad(), w = W - p.l - p.r, h = H - p.t - p.b, a = (x - p.l) / w, b = (H - p.b - y) / h, wx = view.x + a / view.k, wy = view.y + b / view.k; view.k = clamp(view.k * f, 1, 14); view.x = wx - a / view.k; view.y = wy - b / view.k; hold(); }
+  function span() { var a = Array.from(ptr.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  canvas.addEventListener('pointerdown', function(e) { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, at(e)); if (ptr.size === 1) moved = 0; else { moved = 99; gap = span(); } });
+  canvas.addEventListener('pointermove', function(e) {
+    var q = at(e), o = ptr.get(e.pointerId); if (!o) { over = near(q.x, q.y, 16); canvas.classList.toggle('hit', !!over); return; }
+    var dx = q.x - o.x, dy = q.y - o.y; ptr.set(e.pointerId, q); moved += Math.abs(dx) + Math.abs(dy);
+    if (ptr.size === 1 && moved > 5) { var p = pad(); goal = null; view.x -= dx / view.k / (W - p.l - p.r); view.y += dy / view.k / (H - p.t - p.b); hold(); }
+    else if (ptr.size === 2) { var s = span(), a = Array.from(ptr.values()); if (gap > 0 && s > 0) zoom(s / gap, (a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2); gap = s; }
+  });
+  canvas.addEventListener('pointerup', function(e) { var q = at(e); ptr.delete(e.pointerId); if (moved <= 5 && !ptr.size) { var o = near(q.x, q.y, e.pointerType === 'touch' ? 30 : 18); if (o) pick(o); } });
+  canvas.addEventListener('pointercancel', function(e) { ptr.delete(e.pointerId); }); canvas.addEventListener('pointerleave', function() { over = null; });
+  canvas.addEventListener('wheel', function(e) { e.preventDefault(); var q = at(e); zoom(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0018), q.x, q.y); }, { passive: false });
+  canvas.addEventListener('keydown', function(e) {
+    var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (d) { e.preventDefault(); var s = sel || first, b = null, best = 1e9; P.forEach(function(o) { if (o === s || !on[o.f]) return; var x = sx(o.x) - sx(s.x), y = sy(o.y) - sy(s.y), f = x * d[0] + y * d[1], c = Math.abs(x * d[1]) + Math.abs(y * d[0]); if (f > 0.5 && c <= f * 1.5 && f + c * 2 < best) { best = f + c * 2; b = o; } }); if (b) pick(b); }
+    else if (e.key === 'Enter' && sel) pick(sel); else if (e.key === '+' || e.key === '=') zoom(1.2, W / 2, H / 2); else if (e.key === '-') zoom(1 / 1.2, W / 2, H / 2);
+  });
+  window.sky = { particles: P, pick: function(n) { var o = P.filter(function(o) { return o.raw === n; })[0]; pick(o); return o; }, where: function(o) { return [sx(o.x), sy(o.y)]; }, clock: function() { return clock; }, stays: stays };
+  pick(first, true); setInterval(draw, 1000 / 60);
+})();
+</script>
+</body>
+</html>

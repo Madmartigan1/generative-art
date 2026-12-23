@@ -23,7 +23,7 @@
   ul { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 36px 24px; }
   li { grid-column: span 2; }
   li:first-child { grid-column: 1 / -1; }
-  li:nth-child(2), li:nth-child(3) { grid-column: span 3; }
+  li:nth-child(n+2):nth-child(-n+5) { grid-column: span 3; }
   a { color: inherit; text-decoration: none; display: block; }
   .pic { display: block; overflow: hidden; border-radius: 10px; border: 1px solid rgba(0,200,160,0.22); aspect-ratio: 16 / 10; }
   li:first-child .pic { aspect-ratio: 16 / 8; }
@@ -74,6 +74,16 @@
         <span class="pic"><img src="previews/particle-collider.jpg" alt="Blue and gold particle tracks bursting out from a point inside a ring-shaped detector" width="1000" height="625"></span>
         <h2>Particle Collider</h2>
         <p>Smash protons together, follow the pieces, and hunt for the Higgs boson.</p>
+      </a></li>
+      <li><a href="particle-sky.html">
+        <span class="pic"><img src="previews/particle-sky.jpg" alt="Measured particles plotted as glowing stars, with a dense crowd on the left and a few long-lived ones on the right" width="1000" height="625"></span>
+        <h2>Particle Sky</h2>
+        <p>Tap a particle to hear it, or let time run and see which survive.</p>
+      </a></li>
+      <li><a href="quantum-lockpick.html">
+        <span class="pic"><img src="previews/quantum-lockpick.jpg" alt="Rainbow lines of dots fanning out from a padlock inside a ring-shaped dial" width="1000" height="625"></span>
+        <h2>The Quantum Lockpick</h2>
+        <p>Turn the dial until the dots line up and a number gives away its secret primes.</p>
       </a></li>
       <li><a href="quantum-eye.html">
         <span class="pic"><img src="previews/quantum-eye.jpg" alt="A teal eye made of glowing dots, with light streaking toward its pupil" width="1000" height="625"></span>

@@ -10,6 +10,8 @@ Generative art and interactive visualizations built with HTML5 Canvas, WebGL and
 | [Curved-Space Circuit](https://madmartigan1.github.io/generative-art/hyperbolic-circuit.html) | A simulated electrical circuit wired so that its signals travel through negatively curved space. Tap a node to send a pulse. |
 | [Black Hole in a Circuit](https://madmartigan1.github.io/generative-art/circuit-black-hole.html) | A simulated transmission line with a moving zone that signals cannot outrun. Send ripples from either side of the horizon and see which ones escape. |
 | [Particle Collider](https://madmartigan1.github.io/generative-art/particle-collider.html) | Smash protons together inside a simplified detector, follow the pieces, and hunt for the Higgs boson in the pile of results. |
+| [Particle Sky](https://madmartigan1.github.io/generative-art/particle-sky.html) | A night sky of 232 measured particles. Tap one to hear it, or let time run and see which survive. |
+| [The Quantum Lockpick](https://madmartigan1.github.io/generative-art/quantum-lockpick.html) | Turn the dial until the dots line up, and watch Shor's algorithm split a number into its secret primes. |
 | [Quantum Observer Effect](https://madmartigan1.github.io/generative-art/quantum-eye.html) | Photons travel as waves until the eye sees them. |
 | [Hot Dog Enlightenment](https://madmartigan1.github.io/generative-art/hot_dog.html) | Ten hot dogs, eight buns, and inner peace. |
 
@@ -17,12 +19,14 @@ Generative art and interactive visualizations built with HTML5 Canvas, WebGL and
 
 Each piece is a single HTML file with no libraries and nothing to install. Download one, open it in a browser, and it runs.
 
-*Shapes of Spacetime*, *Curved-Space Circuit*, *Black Hole in a Circuit* and *Particle Collider* grew out of memories of plotting surfaces in MATLAB and simulating circuits in PSpice at university. All four were written with [Claude Code](https://claude.com/claude-code), and all four can show you code to run yourself:
+*Shapes of Spacetime*, *Curved-Space Circuit*, *Black Hole in a Circuit*, *Particle Collider*, *Particle Sky* and *The Quantum Lockpick* grew out of memories of plotting surfaces in MATLAB and simulating circuits in PSpice at university. All six were written with [Claude Code](https://claude.com/claude-code), and all six can show you code to run yourself:
 
 - **Shapes of Spacetime** gives a short MATLAB script for every shape, using your current slider values.
 - **Curved-Space Circuit** exports the circuit on screen as a PSpice netlist and as a MATLAB script.
 - **Black Hole in a Circuit** does the same, starting from the last ripple you sent.
 - **Particle Collider** exports the collision on screen as a MATLAB script, and the amplifier that reads out a silicon sensor as a PSpice netlist.
+- **Particle Sky** exports its whole table of particles as a MATLAB script that works out the lifetimes and plots them.
+- **The Quantum Lockpick** exports the simulated algorithm as a MATLAB script, for the lock and guess on screen.
 
 ### How the code was checked
 
@@ -34,6 +38,8 @@ Each piece is a single HTML file with no libraries and nothing to install. Downl
 | [GNU Octave](https://octave.org/) 11.3 and [ngspice](https://ngspice.sourceforge.io/) 47 | Five exported black hole circuits, voltage at every joint | Both within 0.1% of the peak voltage |
 | [GNU Octave](https://octave.org/) 11.3 | Six exported collisions | Same masses, and every track within 2 millimetres |
 | [ngspice](https://ngspice.sourceforge.io/) 47 | The amplifier pulse from the same six collisions | Within 0.1% of the peak voltage |
+| [GNU Octave](https://octave.org/) 11.3 | The lifetimes of all 232 entries in Particle Sky | Same values |
+| [GNU Octave](https://octave.org/) 11.3 | The Quantum Lockpick's six locks | Same chances and same factors |
 
 Octave runs MATLAB-style code and ngspice runs SPICE netlists. Both are free and open source. The exports have not yet been run in MATLAB or PSpice themselves.
 
@@ -52,6 +58,14 @@ Octave runs MATLAB-style code and ngspice runs SPICE netlists. Both are free and
   - CMS Collaboration, *Commissioning and Performance of the CMS Silicon Strip Tracker with Cosmic Ray Muons*, JINST 5, T03008 (2010). [Free on arXiv](https://arxiv.org/abs/0911.4996).
   - Z and Higgs boson masses from the [Particle Data Group](https://pdg.lbl.gov/).
   - The detector here is simplified, and Higgs bosons appear far more often than in real life.
+- **The quantum lockpick:**
+  - P. W. Shor, *Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer*, SIAM Journal on Computing (1997). [Free on arXiv](https://arxiv.org/abs/quant-ph/9508027).
+  - S. Aaronson, [*Shor, I'll do it*](https://scottaaronson.blog/?p=208). The picture of tries that line up or cancel owes a lot to this essay.
+  - C. Gidney and M. Ekerå, *How to factor 2048 bit RSA integers in 8 hours using 20 million noisy qubits*, Quantum 5, 433 (2021). [Free on arXiv](https://arxiv.org/abs/1905.09749).
+  - C. Gidney, *How to factor 2048 bit RSA integers with less than a million noisy qubits* (2025). [arXiv](https://arxiv.org/abs/2505.15917).
+  - R. Babbush et al., *Securing Elliptic Curve Cryptocurrencies against Quantum Vulnerabilities* (2026). [arXiv](https://arxiv.org/abs/2603.28846).
+- **The particle sky:**
+  - F. Takahashi et al. (Particle Data Group), *Review of Particle Physics*, Int. J. Mod. Phys. A 41, 2630011 (2026). [Paper](https://doi.org/10.1142/S0217751X26300115), [table of masses and widths](https://pdg.lbl.gov/2026/mcdata/mass_width_2026.txt). Used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The lifetimes, colors, sounds and descriptions were added here.
 - **The spacetimes:** the choice of six geometries was inspired by the poster *6 Geometries of Spacetime* by Philosophy of Physics. The shapes, code and captions here are original.
 - **The physics:** the spacetimes are named for Hermann Minkowski, Karl Schwarzschild, Roy Kerr, Willem de Sitter, and Friedmann, Lemaître, Robertson and Walker, all building on Albert Einstein's general relativity.
 
